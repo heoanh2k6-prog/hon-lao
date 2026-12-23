@@ -1,0 +1,2092 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hồn 🇱🇦 · Soạn đề Toán học</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+/* ===== Đọc file Word (.docx): chữ, bảng, ảnh, MathType (MTEF), VietFormula (Formula.json v2), OMML ===== */
+const DocImport = (() => {
+  const fracMk = (num, den) => '\\frac{' + num + '}{' + den + '}';
+  function cfbRead(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const u16 = o => dv.getUint16(o, true), u32 = o => dv.getUint32(o, true);
+    if (u32(0) !== 0xE011CFD0) throw new Error('not CFB');
+    const ss = 1 << u16(30), ms = 1 << u16(32);
+    const nFat = u32(44), dir0 = u32(48), cutoff = u32(56), mf0 = u32(60), difat0 = u32(68);
+    const sec = i => 512 + i * ss;
+    const fatSecs = [];
+    for (let i = 0; i < 109 && fatSecs.length < nFat; i++) fatSecs.push(u32(76 + i * 4));
+    let d = difat0;
+    while (fatSecs.length < nFat && d < 0xFFFFFFFA) {
+      for (let i = 0; i < ss / 4 - 1 && fatSecs.length < nFat; i++) fatSecs.push(u32(sec(d) + i * 4));
+      d = u32(sec(d) + ss - 4);
+    }
+    const fat = [];
+    for (const s of fatSecs) for (let i = 0; i < ss / 4; i++) fat.push(u32(sec(s) + i * 4));
+    const chain = (s, f) => { const r = []; let g = 0; while (s < 0xFFFFFFFA && g++ < 1e6) { r.push(s); s = f[s]; } return r; };
+    const readBig = s => { const c = chain(s, fat), out = new Uint8Array(c.length * ss); c.forEach((x, i) => out.set(u8.subarray(sec(x), sec(x) + ss), i * ss)); return out; };
+    const dirB = readBig(dir0), ddv = new DataView(dirB.buffer);
+    const ents = [];
+    for (let o = 0; o + 128 <= dirB.length; o += 128) {
+      const nl = ddv.getUint16(o + 64, true);
+      let name = ''; for (let i = 0; i < Math.max(0, nl / 2 - 1); i++) name += String.fromCharCode(ddv.getUint16(o + i * 2, true));
+      ents.push({ name, type: dirB[o + 66], start: ddv.getUint32(o + 116, true), size: ddv.getUint32(o + 120, true) });
+    }
+    const root = ents[0];
+    const mini = root && root.type === 5 ? readBig(root.start) : new Uint8Array(0);
+    const mfat = []; if (mf0 < 0xFFFFFFFA) { const b = readBig(mf0), v = new DataView(b.buffer); for (let i = 0; i < b.length / 4; i++) mfat.push(v.getUint32(i * 4, true)); }
+    const get = name => {
+      const e = ents.find(x => x.type === 2 && x.name === name); if (!e) return null;
+      if (e.size < cutoff) { const c = chain(e.start, mfat), out = new Uint8Array(c.length * ms); c.forEach((x, i) => out.set(mini.subarray(x * ms, x * ms + ms), i * ms)); return out.subarray(0, e.size); }
+      return readBig(e.start).subarray(0, e.size);
+    };
+    return { names: ents.filter(e => e.type === 2).map(e => e.name), get };
+  }
+
+  const TCVN3 = {0xA1:'Ă',0xA2:'Â',0xA3:'Ê',0xA4:'Ô',0xA5:'Ơ',0xA6:'Ư',0xA7:'Đ',0xA8:'ă',0xA9:'â',0xAA:'ê',0xAB:'ô',0xAC:'ơ',0xAD:'ư',0xAE:'đ',
+    0xB5:'à',0xB6:'ả',0xB7:'ã',0xB8:'á',0xB9:'ạ',0xBB:'ằ',0xBC:'ẳ',0xBD:'ẵ',0xBE:'ắ',0xC6:'ặ',0xC7:'ầ',0xC8:'ẩ',0xC9:'ẫ',0xCA:'ấ',0xCB:'ậ',
+    0xCC:'è',0xCE:'ẻ',0xCF:'ẽ',0xD0:'é',0xD1:'ẹ',0xD2:'ề',0xD3:'ể',0xD4:'ễ',0xD5:'ế',0xD6:'ệ',0xD7:'ì',0xD8:'ỉ',0xDC:'ĩ',0xDD:'í',0xDE:'ị',
+    0xDF:'ò',0xE1:'ỏ',0xE2:'õ',0xE3:'ó',0xE4:'ọ',0xE5:'ồ',0xE6:'ổ',0xE7:'ỗ',0xE8:'ố',0xE9:'ộ',0xEA:'ờ',0xEB:'ở',0xEC:'ỡ',0xED:'ớ',0xEE:'ợ',
+    0xEF:'ù',0xF1:'ủ',0xF2:'ũ',0xF3:'ú',0xF4:'ụ',0xF5:'ừ',0xF6:'ử',0xF7:'ữ',0xF8:'ứ',0xF9:'ự',0xFA:'ỳ',0xFB:'ỷ',0xFC:'ỹ',0xFD:'ý',0xFE:'ỵ'};
+  const cp1252 = {0x80:0x20AC,0x82:0x201A,0x83:0x192,0x84:0x201E,0x85:0x2026,0x86:0x2020,0x87:0x2021,0x88:0x2C6,0x89:0x2030,0x8A:0x160,0x8B:0x2039,0x8C:0x152,0x8E:0x17D,
+    0x91:0x2018,0x92:0x2019,0x93:0x201C,0x94:0x201D,0x95:0x2022,0x96:0x2013,0x97:0x2014,0x98:0x2DC,0x99:0x2122,0x9A:0x161,0x9B:0x203A,0x9C:0x153,0x9E:0x17E,0x9F:0x178};
+  const toByte = c => { const n = c.charCodeAt(0); if (n < 256) return n; for (const k in cp1252) if (cp1252[k] === n) return +k; return n; };
+  function tcvn3(s, upper) { let r = ''; for (const c of s) { const b = toByte(c), t = TCVN3[b]; r += t ? (upper ? t.toUpperCase() : t) : c; } return r; }
+  const VNI_MARK = {0xF9:'́',0xF8:'̀',0xFB:'̉',0xF5:'̃',0xEF:'̣',0xD9:'́',0xD8:'̀',0xDB:'̉',0xD5:'̃',0xCF:'̣',
+    0xE2:'̂',0xC2:'̂',0xEA:'̆',0xCA:'̆',0xE1:'̂́',0xC1:'̂́',0xE0:'̂̀',0xC0:'̂̀',0xE5:'̂̉',0xC5:'̂̉',
+    0xE3:'̂̃',0xC3:'̂̃',0xE4:'̣̂',0xC4:'̣̂',0xE9:'̆́',0xC9:'̆́',0xE8:'̆̀',0xC8:'̆̀',
+    0xFA:'̆̉',0xDA:'̆̉',0xFC:'̆̃',0xDC:'̆̃',0xEB:'̣̆',0xCB:'̣̆'};
+  function vni(s) {
+    let r = '';
+    for (const c of s) {
+      const b = toByte(c);
+      if (b === 0xF1) r += 'đ'; else if (b === 0xD1) r += 'Đ'; else if (b === 0xF6) r += 'ư'; else if (b === 0xD6) r += 'Ư'; else if (b === 0xF4) r += 'ơ'; else if (b === 0xD4) r += 'Ơ';
+      else if (b === 0xEC) r += 'ì'; else if (b === 0xCC) r += 'Ì'; else if (b === 0xF2) r += 'ỉ'; else if (b === 0xD2) r += 'Ỉ'; else if (b === 0xF3) r += 'ĩ'; else if (b === 0xD3) r += 'Ĩ'; else if (b === 0xEE) r += 'ị'; else if (b === 0xCE) r += 'Ị';
+      else if (VNI_MARK[b] && /[aeiouyAEIOUYơưƠƯ]$/.test(r)) r += VNI_MARK[b];
+      else r += c;
+    }
+    return r.normalize('NFC');
+  }
+  function legacy(font, s) {
+    if (!font) return s;
+    if (/^\.?vn/i.test(font) && !/^vni/i.test(font)) return tcvn3(s, /H$/.test(font));
+    if (/^vni/i.test(font)) return vni(s);
+    return s;
+  }
+
+  const SYMMAP = {0x2192:'\\to ',0x2190:'\\leftarrow ',0x21D2:'\\Rightarrow ',0x21D4:'\\Leftrightarrow ',0x2212:'-',0x2219:'\\cdot ',0x22C5:'\\cdot ',0x2032:"'",0x00B0:'^\\circ',0xF0B0:'^\\circ',0x221E:'\\infty',0x2264:'\\le ',0x2265:'\\ge ',0x2260:'\\ne ',0x2009:' ',0x200A:'',0x2003:' ',0x2002:' '};
+  const SYMBOL_FONT = {0x61:'\\alpha',0x62:'\\beta',0x63:'\\chi',0x64:'\\delta',0x65:'\\varepsilon',0x66:'\\varphi',0x67:'\\gamma',0x68:'\\eta',0x69:'\\iota',0x6B:'\\kappa',0x6C:'\\lambda',0x6D:'\\mu',0x6E:'\\nu',0x70:'\\pi',0x71:'\\theta',0x72:'\\rho',0x73:'\\sigma',0x74:'\\tau',0x75:'\\upsilon',0x77:'\\omega',0x78:'\\xi',0x79:'\\psi',0x7A:'\\zeta',
+    0x44:'\\Delta',0x47:'\\Gamma',0x4C:'\\Lambda',0x50:'\\Pi',0x53:'\\Sigma',0x57:'\\Omega',0x46:'\\Phi',0x51:'\\Theta',0x59:'\\Psi',0x58:'\\Xi',0xB0:'^\\circ',0xB1:'\\pm',0xB4:'\\times',0xB8:'\\div',0xAE:'\\to',0xAC:'\\leftarrow',0xAB:'\\leftrightarrow',0xA3:'\\le',0xB3:'\\ge',0xB9:'\\ne',0xBB:'\\approx',0xBA:'\\equiv',0xD7:'\\cdot',0x2D:'-',0xA2:"'",0xA5:'\\infty',0xDE:'\\Rightarrow',0xDB:'\\Leftrightarrow',0xCE:'\\in',0xCF:'\\notin',0xCC:'\\subset',0xCD:'\\subseteq',0xC8:'\\cup',0xC7:'\\cap',0xC6:'\\emptyset',0x22:'\\forall',0x24:'\\exists',0x5E:'\\perp'};
+
+  function parseMTEF(b) {
+    let p = 0;
+    const byte = () => b[p++], u16 = () => { const v = b[p] | (b[p + 1] << 8); p += 2; return v; };
+    const uint = () => { const v = byte(); return v === 255 ? u16() : v; };
+    const cstr = () => { let s = ''; while (p < b.length && b[p]) s += String.fromCharCode(b[p++]); p++; return s; };
+    const ver = byte();
+    const fontDefs = [null], styleDefs = [null];
+    let prefsStyles = [];
+    if (ver >= 5) { byte(); byte(); byte(); byte(); cstr(); byte(); } else { byte(); byte(); byte(); byte(); }
+    const nudge = o => { if (o & 8) { const a = byte(), c = byte(); if (a === 128 && c === 128) p += 4; } };
+    const skipNibbles = n => { let cnt = 0, hi = true; while (cnt < n && p < b.length) { const nb = hi ? (b[p] >> 4) : (b[p] & 15); if (!hi) p++; hi = !hi; if (nb === 0xF) cnt++; } if (!hi) p++; };
+    function readList() {
+      const out = [];
+      while (p < b.length) {
+        let tag = byte(), opt = 0;
+        if (ver < 5) { opt = tag >> 4; tag &= 15; }
+        if (tag === 0) return out;
+        const r = rec(tag, opt);
+        if (r) out.push(r);
+      }
+      return out;
+    }
+    function ruler() { const n = byte(); p += n * 3; }
+    function readLine(opt) {
+      nudge(opt);
+      if (ver >= 5) { if (opt & 4) uint(); if (opt & 2) { byte(); ruler(); } if (opt & 1) return { t: 'line', items: [], nul: true }; }
+      else { if (opt & 4) u16(); if (opt & 1) return { t: 'line', items: [], nul: true }; if (opt & 2) { byte(); ruler(); } }
+      return { t: 'line', items: readList() };
+    }
+    function rec(tag, opt) {
+      if (ver >= 5 && ((tag >= 1 && tag <= 6) || tag === 16 || tag === 18)) opt = byte();
+      switch (tag) {
+        case 1: return readLine(opt);
+        case 2: {
+          nudge(opt);
+          let tf = byte() - 128, code = 0, pos = null;
+          if (ver >= 5) { if (!(opt & 0x20)) code = u16(); if (opt & 4) pos = byte(); if (opt & 0x10) pos = u16(); } else code = u16();
+          const ch = { t: 'char', tf, code, pos, embell: [] };
+          if (opt & (ver >= 5 ? 1 : 2)) { const e = readList(); ch.embell = e.filter(x => x.t === 'embell').map(x => x.e); }
+          return ch;
+        }
+        case 3: {
+          nudge(opt);
+          const sel = byte(); let v = byte(); if (ver >= 5 && (v & 0x80)) v = (v & 0x7F) | (byte() << 8);
+          byte();
+          const slots = readList();
+          if (ver < 5) { const m = {13: [10, 0], 14: [11, 0], 15: [29, 0], 18: [14, 0x10], 19: [14, 0x20], 20: [14, 0x30]}[sel];
+            if (m) return { t: 'tmpl', sel: m[0], v: m[0] === 14 ? m[1] : v, slots };
+            if (sel >= 9 && sel <= 12) return { t: 'tmpl', sel: 1, v, slots };
+            if (sel > 12) return { t: 'tmpl', sel: 99, v, slots }; }
+          return { t: 'tmpl', sel, v, slots };
+        }
+        case 4: { nudge(opt); byte(); byte(); if (opt & 2) { byte(); ruler(); } return { t: 'pile', lines: readList() }; }
+        case 5: { nudge(opt); byte(); byte(); byte(); const rows = byte(), cols = byte(); p += Math.ceil(2 * (rows + 1) / 8) + Math.ceil(2 * (cols + 1) / 8); return { t: 'matrix', rows, cols, cells: readList() }; }
+        case 6: { nudge(opt); return { t: 'embell', e: byte() }; }
+        case 7: { ruler(); return null; }
+        case 8: { const fi = uint(); const st = byte(); styleDefs.push({ fi, st }); return null; }
+        case 9: { const l = byte(); if (l === 101) u16(); else if (l === 100) { byte(); u16(); } else byte(); return null; }
+        case 10: case 11: case 12: case 13: case 14: return null;
+        case 15: uint(); return null;
+        case 16: { const n = (opt & 1) ? 4 : 3; p += n * 2; if (opt & 4) cstr(); return null; }
+        case 17: { if (ver >= 5) { uint(); fontDefs.push(cstr()); } else { u16(); fontDefs.push(cstr()); } return null; }
+        case 18: { const n1 = uint(); skipNibbles(n1); const n2 = uint(); skipNibbles(n2); const n3 = uint();
+          prefsStyles = []; for (let i = 0; i < n3; i++) { const f = byte(); if (f) prefsStyles.push({ fi: f, st: byte() }); else prefsStyles.push(null); } return null; }
+        case 19: cstr(); return null;
+        default: if (tag >= 100) { const n = uint(); p += n; return null; } throw new Error('MTEF tag ' + tag);
+      }
+    }
+    if (ver < 5) {
+      const oldRec = rec;
+      rec = function (tag, opt) {
+        if (tag === 8) { const tf = byte() - 128; byte(); const nm = cstr(); fontDefs.push(nm); styleDefs.push({ fi: fontDefs.length - 1, tf }); return null; }
+        if (tag === 9) { const l = byte(); if (l === 101) u16(); else if (l === 100) { byte(); u16(); } else byte(); return null; }
+        if (tag >= 10 && tag <= 14) return null;
+        return oldRec(tag, opt);
+      };
+    }
+    const items = readList();
+    const fontOf = tf => {
+      if (tf < 0) { const s = styleDefs[-tf]; return s ? fontDefs[s.fi] : null; }
+      if (ver < 5) { const s = styleDefs.find(x => x && x.tf === tf); return s ? fontDefs[s.fi] : null; }
+      const s = prefsStyles[tf - 1]; return s ? fontDefs[s.fi] : null;
+    };
+    return { ver, items, fontOf };
+  }
+
+  function mtefToLatex(bytes) {
+    const { items, fontOf } = parseMTEF(bytes);
+    const charText = c => {
+      const font = fontOf(c.tf) || '';
+      let s;
+      if (/^symbol$/i.test(font) && c.pos != null && SYMBOL_FONT[c.pos]) s = SYMBOL_FONT[c.pos];
+      else if (c.pos != null && /^(\.?vn|vni)/i.test(font)) s = legacy(font, String.fromCharCode(c.pos));
+      else if (SYMMAP[c.code] !== undefined) s = SYMMAP[c.code];
+      else if (c.code >= 0xE000 && c.code < 0xF900) s = c.pos != null && /^symbol$/i.test(font) ? (SYMBOL_FONT[c.pos] || '') : '';
+      else s = String.fromCodePoint(c.code);
+      if (/^(\.?vn|vni)/i.test(font) && c.pos == null) s = legacy(font, s);
+      for (const e of c.embell) { if (e === 5) s += "'"; else if (e === 6) s += "''"; }
+      return s;
+    };
+    const grp = s => (/^[A-Za-z0-9]$/.test(s) ? s : '{' + s + '}');
+    const lineMk = it => it && it.t === 'line' ? seq(it.items) : it ? seq([it]) : '';
+    function seq(list) {
+      let out = '';
+      for (const it of list) {
+        if (it.t === 'char') out += charText(it);
+        else if (it.t === 'line') out += seq(it.items);
+        else if (it.t === 'pile') out += '\\begin{cases}' + it.lines.map(lineMk).join(' \\\\ ') + '\\end{cases}';
+        else if (it.t === 'matrix') out += it.cells.map(lineMk).join(' ');
+        else if (it.t === 'tmpl') {
+          const s = it.sel, sl = it.slots, L = sl.filter(x => x.t === 'line'), C = sl.filter(x => x.t === 'char');
+          if (s >= 27 && s <= 29) {
+            const sub = lineMk(L[0]).trim(), sup = lineMk(L[1]).trim();
+            out += (sub ? '_' + grp(sub) : '') + (sup ? '^' + grp(sup) : '');
+          } else if (s <= 9) {
+            const open = C[0] ? charText(C[0]) : '([{|‖⌊⌈'[s] || '(', close = C[1] ? charText(C[1]) : ')]}|‖⌋⌉'[s] || ')';
+            out += open + lineMk(L[0]) + close;
+          } else if (s === 10) {
+            const r = lineMk(L[0]), n = lineMk(L[1]).trim();
+            out += n ? `\\sqrt[${n}]{${r}}` : `\\sqrt{${r}}`;
+          } else if (s === 11) out += fracMk(lineMk(L[0]), lineMk(L[1]));
+          else if (s === 15) {
+            const body = lineMk(L[0]), lo = lineMk(L[1]).trim(), hi = lineMk(L[2]).trim();
+            out += '\\int' + (lo ? '_' + grp(lo) : '') + (hi ? '^' + grp(hi) : '') + ' ' + body;
+          } else if (s === 16 || s === 17) {
+            const body = lineMk(L[0]), lo = lineMk(L[1]).trim(), hi = lineMk(L[2]).trim();
+            out += (s === 16 ? '\\sum' : '\\prod') + (lo ? '_' + grp(lo) : '') + (hi ? '^' + grp(hi) : '') + ' ' + body;
+          } else out += L.map(lineMk).join(' ');
+        }
+      }
+      return out;
+    }
+    return '$' + seq(items).replace(/ +/g, ' ').trim() + '$';
+  }
+
+  function vfJsonToLatex(doc) {
+    const grp = s => (/^[A-Za-z0-9]$/.test(s) ? s : '{' + s + '}');
+    const n2 = n => {
+      if (!n) return '';
+      const k = (n.kind || n.type || '').toLowerCase(), ch = n.children || [];
+      if (k === 'run' || (n.text !== undefined && !ch.length)) return n.text || '';
+      if (k === 'row') return ch.map(n2).join('');
+      if (k === 'fraction') return fracMk(n2(ch[0]), n2(ch[1]));
+      if (k === 'script') {
+        const base = n2(ch[0]), sup = n2(ch[1]), sub = n2(ch[2]);
+        const sc = (sub ? '_' + grp(sub) : '') + (sup ? '^' + grp(sup) : '');
+        return n.variant === 1 ? sc + base : base + sc;
+      }
+      if (k === 'root') {
+        const rad = n2(ch[0]), idx = ch[1] ? n2(ch[1]).trim() : '';
+        return idx ? `\\sqrt[${idx}]{${rad}}` : `\\sqrt{${rad}}`;
+      }
+      if (k === 'accent') {
+        const body = n2(ch[0]);
+        const cmd = ['\\widehat', '\\overline', '\\overrightarrow'][n.variant || 0] || '\\overrightarrow';
+        return `${cmd}{${body}}`;
+      }
+      if (k === 'fence') {
+        const v = n.variant || 0;
+        if (v === 5 && ch[0] && (ch[0].type === 'pile' || ch[0].kind === 'pile')) {
+          return '\\begin{cases}' + (ch[0].children || []).map(n2).join(' \\\\ ') + '\\end{cases}';
+        }
+        const pairs = [['\\left(', '\\right)'], ['\\left[', '\\right]'], ['\\left\\{', '\\right\\}'], ['\\left|', '\\right|'], ['\\left\\|', '\\right\\|'], ['\\left\\{', '\\right.'], ['\\left\\langle', '\\right\\rangle']];
+        const p = pairs[v] || pairs[0];
+        return p[0] + n2(ch[0]) + p[1];
+      }
+      if (k === 'largeop') {
+        const body = n2(ch[0]), hi = n2(ch[1]).trim(), lo = n2(ch[2]).trim();
+        const ops = ['\\sum', '\\prod', '\\int', '\\iint', '\\iiint', '\\oint', '\\lim'];
+        const op = ops[n.variant || 0] || '\\int';
+        return op + (lo ? '_' + grp(lo) : '') + (hi ? '^' + grp(hi) : '') + (body ? ' ' + body : '');
+      }
+      if (k === 'pile') return ch.map(n2).join(' \\\\ ');
+      if (k === 'matrix') {
+        const cols = n.columns || 2;
+        const env = ['bmatrix', 'pmatrix', 'vmatrix', 'matrix', 'cases'][n.variant || 0] || 'pmatrix';
+        const rows = [];
+        for (let i = 0; i < ch.length; i += cols) rows.push(ch.slice(i, i + cols).map(n2).join(' & '));
+        return `\\begin{${env}}${rows.join(' \\\\ ')}\\end{${env}}`;
+      }
+      if (k === 'arrow') {
+        const v = n.variant || 0;
+        return ['\\to', '\\leftarrow', '\\leftrightarrow', '\\rightleftharpoons', '\\rightleftarrows'][v] || '\\to';
+      }
+      return ch.map(n2).join(' ');
+    };
+    const s = n2(doc.root).replace(/ +/g, ' ').trim();
+    return s ? '$' + s + '$' : '';
+  }
+
+  function oleToMarkup(u8) {
+    let c; try { c = cfbRead(u8); } catch (e) { return null; }
+    if (c.names.includes('Formula.json')) {
+      try { return vfJsonToLatex(JSON.parse(new TextDecoder().decode(c.get('Formula.json')))); } catch (e) { return null; }
+    }
+    const en = c.get('Equation Native');
+    if (en) {
+      const hdr = en[0] | (en[1] << 8);
+      try { return mtefToLatex(en.subarray(hdr || 28)); } catch (e) { return null; }
+    }
+    return null;
+  }
+
+  function ommlToMarkup(el) {
+    const grp = s => (/^[A-Za-z0-9]$/.test(s) ? s : '{' + s + '}');
+    const kids = (e, n) => [...e.children].filter(c => c.localName === n);
+    const one = (e, n) => kids(e, n)[0];
+    const walk = e => {
+      if (!e) return '';
+      let s = '';
+      for (const c of e.children) {
+        const n = c.localName;
+        if (n === 'r') s += [...c.getElementsByTagNameNS('*', 't')].map(t => t.textContent).join('');
+        else if (n === 'sSub') s += walk(one(c, 'e')) + '_' + grp(walk(one(c, 'sub')));
+        else if (n === 'sSup') s += walk(one(c, 'e')) + '^' + grp(walk(one(c, 'sup')));
+        else if (n === 'sSubSup') s += walk(one(c, 'e')) + '_' + grp(walk(one(c, 'sub'))) + '^' + grp(walk(one(c, 'sup')));
+        else if (n === 'f') s += fracMk(walk(one(c, 'num')), walk(one(c, 'den')));
+        else if (n === 'rad') { const deg = walk(one(c, 'deg')).trim(); s += deg ? `\\sqrt[${deg}]{${walk(one(c, 'e'))}}` : `\\sqrt{${walk(one(c, 'e'))}}`; }
+        else if (n === 'd') s += '\\left(' + kids(c, 'e').map(walk).join(', ') + '\\right)';
+        else if (n === 'nary') s += '\\int' + (one(c, 'sub') ? '_' + grp(walk(one(c, 'sub'))) : '') + (one(c, 'sup') ? '^' + grp(walk(one(c, 'sup'))) : '') + ' ' + walk(one(c, 'e'));
+        else if (['e', 'num', 'den', 'sub', 'sup', 'oMath', 'oMathPara', 'box', 'acc', 'bar', 'func', 'fName', 'eqArr', 'm', 'mr'].includes(n)) s += walk(c);
+      }
+      return s;
+    };
+    const r = walk(el).replace(/ +/g, ' ').trim();
+    return r ? '$' + r + '$' : '';
+  }
+
+  function tidy(lines) {
+    let L = lines.join('\n').split('\n').map(x => x.replace(/ {2,}/g, ' ').trim());
+    const out = [];
+    for (let x of L) {
+      const prev = out.filter(Boolean).slice(-1)[0] || '';
+      x = x.replace(/^(Câu\s+\d+)\s*[.:]\s*/, '$1: ');
+      x = x.replace(/^([A-D])\.(?=\S)/, '$1. ');
+      if (/^Thí sinh/i.test(x) && /^PHẦN/i.test(prev)) x = 'HD: ' + x;
+      if (/^[A-D]\.\s/.test(x)) { out.push(...x.split(/\s+(?=[B-D]\.\s)/)); continue; }
+      out.push(x);
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  async function docxToMarkup(file) {
+    const zip = await JSZip.loadAsync(file);
+    const rd = p => zip.file(p) ? zip.file(p).async('string') : '';
+    const xml = await rd('word/document.xml'), relsX = await rd('word/_rels/document.xml.rels');
+    const P = new DOMParser(), rels = {};
+    for (const r of P.parseFromString(relsX, 'application/xml').getElementsByTagName('Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
+    const doc = P.parseFromString(xml, 'application/xml'), body = doc.getElementsByTagNameNS('*', 'body')[0];
+    const images = [], stats = { ole: 0, oleOk: 0, img: 0, omml: 0 }, oleCache = {};
+    const relPath = id => { const t = rels[id]; return t ? 'word/' + t.replace(/^\/?word\//, '').replace(/^\.\//, '') : null; };
+    const attr = (e, n) => { for (const a of e.attributes) if (a.localName === n) return a.value; return null; };
+    const loadImage = async (rid, wPt) => {
+      const p = relPath(rid); if (!p || !zip.file(p)) return null;
+      const ext = p.split('.').pop().toLowerCase();
+      if (ext === 'wmf' || ext === 'emf') return null;
+      const blob = await zip.file(p).async('blob');
+      images.push({ wPt, name: p.split('/').pop(), blob: new Blob([blob], { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) }) });
+      stats.img++; return images.length;
+    };
+    const oleMarkup = async rid => {
+      const p = relPath(rid); if (!p || !zip.file(p)) return null;
+      if (oleCache[p] !== undefined) return oleCache[p];
+      return (oleCache[p] = oleToMarkup(await zip.file(p).async('uint8array')));
+    };
+    async function para(pEl) {
+      let s = '';
+      async function walk(el) {
+        for (const c of el.children) {
+          const n = c.localName;
+          if (n === 'r') {
+            const rPr = [...c.children].find(x => x.localName === 'rPr');
+            let va = null, font = null;
+            if (rPr) for (const q of rPr.children) {
+              if (q.localName === 'vertAlign') va = attr(q, 'val');
+              if (q.localName === 'rFonts') font = attr(q, 'ascii') || attr(q, 'hAnsi');
+            }
+            for (const q of c.children) {
+              const m = q.localName;
+              if (m === 't') {
+                const t = legacy(font, q.textContent);
+                if (va === 'subscript') s += `_{${t}}`;
+                else if (va === 'superscript') s += `^{${t}}`;
+                else s += t;
+              } else if (m === 'tab') s += ' ';
+              else if (m === 'br') s += '\n';
+              else if (m === 'object') {
+                const ole = [...q.getElementsByTagNameNS('*', 'OLEObject')][0];
+                if (ole) {
+                  stats.ole++;
+                  const mk = await oleMarkup(attr(ole, 'id'));
+                  if (mk) { stats.oleOk++; s += mk; } else s += '[CÔNG THỨC]';
+                } else {
+                  const im = q.getElementsByTagNameNS('*', 'imagedata')[0];
+                  if (im) { const k = await loadImage(attr(im, 'id')); if (k) s += `\n[HÌNH: ảnh ${k} trong file Word]\n`; }
+                }
+              } else if (m === 'drawing' || m === 'pict') {
+                const bl = q.getElementsByTagNameNS('*', 'blip')[0] || q.getElementsByTagNameNS('*', 'imagedata')[0];
+                if (bl) {
+                  const ex = q.getElementsByTagNameNS('*', 'extent')[0];
+                  const k = await loadImage(attr(bl, 'embed') || attr(bl, 'id'), ex ? +attr(ex, 'cx') / 12700 : null);
+                  if (k) s += `\n[HÌNH: ảnh ${k} trong file Word]\n`;
+                }
+              }
+            }
+          } else if (n === 'oMath' || n === 'oMathPara') { stats.omml++; s += ommlToMarkup(c); }
+          else if (['hyperlink', 'smartTag', 'ins', 'sdt', 'sdtContent', 'fldSimple', 'customXml'].includes(n)) await walk(c);
+        }
+      }
+      await walk(pEl);
+      return s;
+    }
+    const lines = [];
+    for (const el of body.children) {
+      if (el.localName === 'p') {
+        const t = (await para(el)).replace(/[ \t\u00a0]+/g, ' ').trim();
+        for (const ln of t.split('\n')) lines.push(ln.trim());
+      } else if (el.localName === 'tbl') {
+        lines.push('');
+        for (const tr of [...el.children].filter(x => x.localName === 'tr')) {
+          const cells = [];
+          for (const tc of [...tr.children].filter(x => x.localName === 'tc')) {
+            const ps = [];
+            for (const pp of [...tc.children].filter(x => x.localName === 'p')) ps.push((await para(pp)).replace(/\s+/g, ' ').trim());
+            cells.push(ps.filter(Boolean).join(' ').replace(/\|/g, '/'));
+          }
+          lines.push('| ' + cells.join(' | ') + ' |');
+        }
+        lines.push('');
+      }
+    }
+    return { text: tidy(lines), images, stats };
+  }
+  return { docxToMarkup, vfJsonToLatex, oleToMarkup };
+})();
+</script>
+<style>
+/* Giao diện Hồn 🇱🇦 · Tông hồng dâu phối kem phấn sang mắt */
+:root{
+  --rose:#db2777; --rose-deep:#9d174d; --rose-bright:#f472b6; --rose-soft:#fce7f3; --rose-pale:#fdf2f8;
+  --peach:#fb7185; --ink:#24131c; --muted:#7c5a6c; --line:#f3d5e4; --paper:#ffffff; --ground:#fdf4f8;
+  --blue:#0000ff; --navy:#002060; --gold:#fde047; --ok:#15803d; --warn:#d97706;
+  --ui:"Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;
+  --doc:"Times New Roman",Times,serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font-family:var(--ui);color:var(--ink);background:var(--ground);overflow:hidden}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+.app{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:auto 1fr}
+/* Thanh trên màu hồng dâu – cánh sen */
+.top{background:linear-gradient(105deg,var(--rose-deep) 0%,var(--rose) 52%,var(--peach) 100%);color:#fff;
+  display:flex;align-items:center;gap:16px;padding:10px max(20px,env(safe-area-inset-left,0px));
+  box-shadow:0 8px 28px -12px rgba(157,23,77,.62);position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 28%,rgba(255,255,255,.22) 50%,transparent 72%);
+  transform:translateX(-100%);animation:sheen 6.5s ease-in-out 1s infinite;pointer-events:none}
+@keyframes sheen{0%,70%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.avatar{width:68px;height:68px;border-radius:50%;object-fit:cover;flex:none;border:3px solid #fff;
+  box-shadow:0 0 0 3.5px rgba(251,207,232,.95),0 8px 20px -6px rgba(80,10,40,.55);
+  transition:transform .28s cubic-bezier(.2,.9,.3,1.3);animation:avin .7s cubic-bezier(.2,.9,.3,1.3) both}
+.avatar:hover{transform:rotate(-7deg) scale(1.12)}
+@keyframes avin{from{opacity:0;transform:scale(.4) rotate(-25deg)}}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.ver{font-size:15px;font-weight:800;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.32);
+  padding:6px 14px;border-radius:999px;letter-spacing:.3px;backdrop-filter:blur(4px);display:inline-flex;align-items:center;gap:6px}
+.subtag{font-size:12px;font-weight:500;opacity:.88;display:none}
+@media (min-width:980px){.subtag{display:inline}}
+.top .spacer{flex:1}
+.btn{font-family:var(--ui);font-weight:600;font-size:14px;border:0;border-radius:11px;padding:10px 16px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:8px;position:relative;overflow:hidden;transition:transform .15s,box-shadow .2s,background .2s}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn-ghost{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.22)}
+.btn-ghost:hover{background:rgba(255,255,255,.28)}
+.btn-main{background:#fff;color:var(--rose-deep);box-shadow:0 6px 18px -8px rgba(80,10,40,.45)}
+.btn-main:hover{box-shadow:0 10px 26px -8px rgba(80,10,40,.55);transform:translateY(-1px)}
+.btn-soft{background:var(--rose-soft);color:var(--rose-deep)}
+.btn-soft:hover{background:#fbcfe8}
+.ripple{position:absolute;border-radius:50%;transform:scale(0);animation:rip .6s ease-out;background:rgba(219,39,119,.24);pointer-events:none}
+.btn-ghost .ripple{background:rgba(255,255,255,.4)}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+/* Thân 2 cột */
+.main{display:grid;grid-template-columns:minmax(340px,41%) 1fr;gap:18px;padding:16px max(18px,env(safe-area-inset-left,0px));min-height:0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;min-height:0;min-width:0;
+  box-shadow:0 18px 40px -30px rgba(157,23,77,.32);animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+.panel:nth-child(2){animation-delay:.1s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.ph{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:linear-gradient(180deg,#fff,#fff9fc);border-radius:18px 18px 0 0}
+.ph h2{margin:0;font-size:13.5px;font-weight:800;letter-spacing:.35px;text-transform:uppercase;color:var(--rose-deep)}
+.ph .spacer{flex:1}
+.qbar{display:flex;gap:6px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--rose-pale)}
+.qbtn{border:1px solid #f4bfd6;background:#fff;color:var(--rose-deep);border-radius:8px;padding:4px 9px;font:600 12px var(--ui);cursor:pointer;transition:.15s}
+.qbtn:hover{background:var(--rose-soft);transform:translateY(-1px)}
+textarea{flex:1;border:0;resize:none;padding:14px 16px;font:14.5px/1.7 var(--ui);color:var(--ink);outline:none;min-height:0;background:transparent}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid var(--line);background:#fffafc;border-radius:0 0 18px 18px}
+.chip{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--rose-pale);color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.chip b{color:var(--rose-deep);font-variant-numeric:tabular-nums}
+.chip.warn{background:#fff4e0;color:var(--warn)}
+.chip.warn b{color:var(--warn)}
+/* Khung xem trước A4 */
+.stage{flex:1;overflow:auto;background:repeating-linear-gradient(45deg,#faf0f5 0 12px,#fdf6f9 12px 24px);padding:24px;min-height:0;border-radius:0 0 18px 18px}
+.zoomwrap{transform-origin:top center;margin:0 auto;width:21cm}
+.page{width:21cm;min-height:29.7cm;background:#fff;margin:0 auto;padding:.75cm 1.5cm 1.5cm 1cm;box-shadow:0 2px 4px rgba(0,0,0,.06),0 24px 50px -24px rgba(157,23,77,.28);
+  font-family:var(--doc);font-size:12pt;line-height:1.725;color:#000}
+.page p,.page .p{margin:0;text-align:justify}
+.page .anim{animation:fadeup .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fadeup{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.q-first{display:grid;grid-template-columns:1.75cm 1fr}
+.q-label{font-weight:bold;color:var(--blue)}
+.ind{padding-left:1.75cm}
+.eq,.fig{padding-left:1.75cm;text-align:center!important}
+.sec{font-weight:bold}
+.sec span{color:#ff0000;background:#ffff00}
+.guide{font-weight:bold;color:var(--navy)}
+.ans4{padding-left:1.75cm;display:grid;grid-template-columns:4.25cm 4cm 4cm 1fr;text-align:left!important}
+.ans2{padding-left:1.75cm;display:grid;grid-template-columns:8.25cm 1fr;text-align:left!important}
+.ans1{padding-left:1.75cm;text-align:left!important}
+.ans-with-fig{align-items:baseline}
+.ans-figure{display:inline-block;vertical-align:middle;line-height:1;cursor:pointer}
+.ans-figure svg,.ans-figure img{display:block}
+.al{font-weight:bold;color:var(--blue)}
+.lb{font-weight:bold}
+.unclear{background:#ffe9a8;outline:1px dashed var(--warn)}
+.figbox{display:inline-block;border:1.5px dashed #e29ab9;color:var(--rose-deep);background:#fff5f9;border-radius:8px;padding:6px 14px;font-family:var(--ui);font-size:10pt;line-height:1.5}
+.figok{cursor:pointer;line-height:1!important;padding-top:4pt;padding-bottom:4pt}
+.figok:hover svg,.figok:hover img{outline:2px dashed var(--rose-bright);outline-offset:3px;border-radius:4px}
+.fig[data-key]{cursor:pointer}
+.fig-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:3pt 0 3pt 1.75cm;margin:0}
+.fig-cell{display:flex;align-items:center;justify-content:center;gap:.3em;min-width:0;padding:0 5pt;text-align:center;cursor:pointer}
+.fig-cell.label-below{flex-direction:column;justify-content:flex-end}
+.fig-cell svg,.fig-cell img{display:block;max-width:100%;height:auto}
+.figbox em{display:block;font-style:normal;font-size:8.5pt;color:#b86b8e;margin-top:2px}
+.figbox.bad{border-color:var(--warn);color:var(--warn);background:#fff8ec}
+.page table{border-collapse:collapse;margin-left:1.75cm;line-height:1.18;margin-top:3px}
+.page td,.page th{border:.5pt solid #000;padding:2.5pt 6pt;text-align:center;vertical-align:middle;font-weight:normal}
+.page th{background:#fce7f3;font-weight:bold}
+.after-table{margin-top:6pt!important}
+svg.vf{overflow:visible}
+.zoom{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.zoom button{border:1px solid var(--line);background:#fff;border-radius:8px;width:28px;height:28px;cursor:pointer;font-weight:700;color:var(--rose-deep)}
+/* Modal Prompt & Cắt hình */
+.modal{position:fixed;inset:0;background:rgba(70,12,40,.4);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:20;padding:16px}
+.modal[hidden]{display:none}
+.card{background:#fff;border-radius:18px;max-width:780px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 30px 80px -20px rgba(80,10,40,.5);animation:zoomin .3s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes zoomin{from{opacity:0;transform:scale(.94) translateY(10px)}}
+.card header{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.card header h3{margin:0;font-size:16px;color:var(--rose-deep)}
+.card pre{margin:0;padding:16px 18px;overflow:auto;white-space:pre-wrap;font:13px/1.6 ui-monospace,Consolas,monospace;flex:1}
+.card footer{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.card.wide{max-width:1100px;height:86vh;max-height:none}
+.crop-for{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cropbody{flex:1;display:grid;grid-template-columns:110px 1fr 260px;min-height:0}
+.thumbs{border-right:1px solid var(--line);overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.thumbs img{width:100%;border-radius:8px;border:2px solid transparent;cursor:pointer;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.thumbs img.on{border-color:var(--rose)}
+.cropstage{position:relative;overflow:auto;background:#faf0f5;display:grid;place-items:start center;padding:14px;min-height:0}
+#cropCv{cursor:crosshair;max-width:100%;box-shadow:0 4px 16px rgba(0,0,0,.15);touch-action:none}
+.sel{position:absolute;border:2px solid var(--rose);background:rgba(219,39,119,.08);box-shadow:0 0 0 9999px rgba(45,8,25,.25);pointer-events:none;border-radius:2px}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);line-height:1.8;pointer-events:none}
+.cropside{border-left:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px;font-size:14px}
+.outprev{border:1px dashed var(--line);border-radius:10px;min-height:150px;display:grid;place-items:center;padding:8px;background:#fff;text-align:center;color:var(--muted);font-size:13px}
+.outprev img{max-width:100%;max-height:300px}
+.cropside .row{display:flex;gap:8px;align-items:center}
+.cropside .col{display:flex;flex-direction:column;gap:6px}
+#btnImgs b{background:var(--rose);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:30;transition:all .35s cubic-bezier(.2,.9,.3,1.2);display:flex;gap:10px;align-items:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.bubble{position:fixed;z-index:25;pointer-events:none;font-family:var(--doc);font-weight:bold;color:var(--rose);animation:float 1.6s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes float{from{opacity:1;transform:translate(0,0) scale(.6)}to{opacity:0;transform:translate(var(--dx),-180px) scale(1.2)}}
+.spin{width:16px;height:16px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:860px){body{overflow:auto}.app{height:auto}.main{grid-template-columns:1fr}textarea{min-height:50vh}.stage{max-height:80vh}.cropbody{grid-template-columns:1fr}.thumbs{flex-direction:row;border:0}.thumbs img{width:70px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="app">
+  <header class="top">
+    <img class="avatar" src="data:image/jpeg;base64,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" alt="Hồn 🇱🇦">
+    <div class="brand">
+      <span class="ver" id="ver">Hồn 🇱🇦</span>
+      <span class="subtag">Soạn đề Toán học · xuất Word chuẩn OLE</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost" id="btnPrompt">Lấy prompt cho AI</button>
+    <button class="btn btn-main" id="btnExport">Tải Word (.docx)</button>
+  </header>
+  <main class="main">
+    <section class="panel">
+      <div class="ph"><h2>Nội dung đề Toán</h2><div class="spacer"></div>
+        <button class="btn btn-soft" id="btnDoc" title="Mở file Word (.docx): đọc chữ, bảng, ảnh và công thức MathType / VietFormula / OMML">Mở Word</button>
+        <button class="btn btn-soft" id="btnImgs" title="Ảnh chụp đề hoặc PDF dùng để cắt hình (có thể dán Ctrl+V)">Ảnh đề <b id="imgN">0</b></button>
+        <button class="btn btn-soft" id="btnSample">Đề mẫu</button>
+        <button class="btn btn-soft" id="btnClear">Xoá</button></div>
+      <div class="qbar" aria-label="Chèn nhanh mẫu Toán">
+        <button class="qbtn" data-ins="$\frac{a}{b}$">Phân số</button>
+        <button class="qbtn" data-ins="$\sqrt{x^2+1}$">Căn</button>
+        <button class="qbtn" data-ins="$\int_{0}^{1} f(x)\,dx$">Tích phân</button>
+        <button class="qbtn" data-ins="$\lim_{x \to +\infty} \frac{2x-1}{x+1}$">Giới hạn</button>
+        <button class="qbtn" data-ins="$\begin{cases} x + y = 3 \\ 2x - y = 0 \end{cases}$">Hệ PT</button>
+        <button class="qbtn" data-ins="[BBT: x: -∞, -1, 1, +∞ | y': +, 0, -, 0, + | y: -∞ ↗ 3 ↘ -1 ↗ +∞]">Bảng BT</button>
+        <button class="qbtn" data-ins="[ĐỒ THỊ HÀM: y = x^3 - 3x + 1 | x: (-2,5; 2,5) | y: (-2,5; 4) | điểm: (-1; 3) (1; -1)]">Đồ thị</button>
+      </div>
+      <textarea id="src" spellcheck="false" aria-label="Nội dung đề Toán"></textarea>
+      <div class="chips" id="chips"></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>Xem trước</h2><div class="spacer"></div>
+        <div class="zoom"><button id="zOut" aria-label="Thu nhỏ">−</button><span id="zVal">80%</span><button id="zIn" aria-label="Phóng to">+</button></div></div>
+      <div class="stage" id="stage"><div class="zoomwrap" id="zw"><div class="page" id="page"></div></div></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="card" role="dialog" aria-labelledby="mt">
+    <header><h3 id="mt">Prompt gửi kèm ảnh đề Toán</h3></header>
+    <pre id="promptText"></pre>
+    <footer><button class="btn btn-soft" id="btnClose">Đóng</button><button class="btn btn-main" style="background:var(--rose);color:#fff" id="btnCopy">Copy prompt</button></footer>
+  </div>
+</div>
+<div class="modal" id="cropModal" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="ct">
+    <header><h3 id="ct">Cắt hình từ ảnh đề</h3><span class="crop-for" id="cropFor"></span></header>
+    <div class="cropbody">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="cropstage" id="cropStage"><canvas id="cropCv"></canvas><div class="sel" id="sel" hidden></div>
+        <div class="empty" id="cropEmpty">Chưa có ảnh đề.<br>Bấm <b>Thêm ảnh đề</b>, hoặc chụp màn hình rồi <b>Ctrl+V</b> vào đây.</div></div>
+      <div class="cropside">
+        <div class="outprev"><img id="outImg" alt=""><span id="outHint">Kéo chuột khoanh vùng hình trên ảnh đề</span></div>
+        <label class="row"><input type="checkbox" id="optClean" checked> Làm sạch nền, tăng nét</label>
+        <label class="col">Rộng trong Word: <b><span id="wcmV">8</span> cm</b><input type="range" id="wcm" min="2" max="16.75" step="0.25" value="8"></label>
+      </div>
+    </div>
+    <footer><button class="btn btn-soft" id="cAdd">Thêm ảnh đề</button><button class="btn btn-soft" id="cOwn">Dùng ảnh có sẵn…</button><button class="btn btn-soft" id="cDel">Bỏ hình đã cắt</button>
+      <span style="flex:1"></span><button class="btn btn-soft" id="cCancel">Huỷ</button><button class="btn btn-main" style="background:var(--rose);color:#fff" id="cSave">Chèn vào đề</button></footer>
+  </div>
+</div>
+<input type="file" id="fileDoc" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<input type="file" id="fileSrc" accept="image/*" multiple hidden>
+<input type="file" id="fileOwn" accept="image/*" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const APP_VER = "Hồn 🇱🇦";
+
+/* ================= PROMPT CHO AI (TOÁN HỌC) ================= */
+const PROMPT = `Bạn là người CHÉP LẠI đề Toán học. Đọc ảnh/PDF đề tôi gửi và chép lại TOÀN BỘ nội dung theo khuôn bên dưới, trả về trong MỘT khối code duy nhất. Không giải đề, không bình luận, không dùng Markdown ngoài các ký hiệu được liệt kê.
+
+GIỮ: tên PHẦN và hướng dẫn làm bài; Câu n (đánh số như đề); toàn bộ giả thiết, công thức, bảng số liệu, nhận định a/b/c/d, đáp án A/B/C/D, điểm số tự luận.
+BỎ: tên trường, logo, mã đề, SBD, thời gian, header/footer, số trang, chữ viết tay, dấu khoanh đáp án.
+Ghép câu bị cắt qua trang/ảnh thành một dòng. Không tự sửa đề bài.
+
+KHUÔN — mỗi mục MỘT dòng:
+PHẦN I. <tên phần>
+HD: <hướng dẫn của phần>
+Câu 1: <thân câu>                tự luận có điểm: Câu 1 (2,0 điểm): <thân câu>
+<dòng tiếp theo của câu>
+A. <đáp án>                      B., C., D. mỗi đáp án một dòng riêng
+a) <nhận định đúng sai>          mỗi ý một dòng
+1.1. <ý nhỏ tự luận>
+PT: <biểu thức căn giữa riêng một dòng>
+| tiêu đề 1 | tiêu đề 2 |        bảng số liệu (mỗi hàng một dòng)
+
+CÔNG THỨC TOÁN — bọc mọi biểu thức Toán trong cặp dấu $...$:
+- Phân số: $\\frac{a}{b}$, $\\frac{x+1}{x-2}$
+- Căn: $\\sqrt{x^2+1}$, $\\sqrt[3]{x-1}$
+- Mũ & chỉ số: $x^2$, $u_{n+1}$, $C_n^k$, $A_{10}^3$
+- Tích phân, tổng, giới hạn: $\\int_0^1 x^2\\,dx$, $\\sum_{k=1}^{n} k^2$, $\\lim_{x \\to +\\infty} \\frac{2x-1}{x+1}$
+- Hệ phương trình: $\\begin{cases} x + y = 3 \\\\ 2x - y = 0 \\end{cases}$
+- Dấu ngoặc tự giãn & trị tuyệt đối: $\\left(\\frac{1}{2}; +\\infty\\right)$, $\\left|x - 1\\right|$
+- Vectơ, gạch trên, góc: $\\vec{a}$, $\\overrightarrow{AB}$, $\\overline{z}$, $\\widehat{ABC}$
+- Hàm số dùng tên chuẩn: $\\sin x$, $\\cos x$, $\\tan x$, $\\ln x$, $\\log_2 x$, $\\mathbb{R}$
+
+HÌNH VẼ TRONG ĐỀ TOÁN:
+- Bảng biến thiên / bảng xét dấu:
+  [BBT: x: -∞, -1, 1, +∞ | y': +, 0, -, 0, + | y: -∞ ↗ 3 ↘ -1 ↗ +∞]
+  (Dùng || tại điểm không xác định / tiệm cận đứng, ví dụ: y': -, ||, - | y: 2 ↘ -∞ || +∞ ↘ 2)
+- Đồ thị hàm số khi biết rõ công thức:
+  [ĐỒ THỊ HÀM: y = x^3 - 3x + 1 | x: (-2,5; 2,5) | y: (-2,5; 4) | điểm: (-1; 3) (1; -1)]
+  (Có thể thêm: tcđ: 1 | tcn: 2 | tcx: x + 1 | tô: (0; 1) để vẽ tiệm cận nét đứt và tô sọc miền tích phân)
+- Biểu đồ thống kê / đồ thị số liệu:
+  [BIỂU ĐỒ: x: <tên trục x> | y: <tên trục y> | <tên dãy>: (x1; y1) (x2; y2) ... | kiểu: cột]
+- Hình học không gian, hình phẳng phức tạp, hình thực tế hoặc đồ thị không rõ công thức:
+  [HÌNH: <mô tả ngắn gọn để người dùng cắt từ ảnh đề>]
+
+Chỉ ghi [KHÔNG ĐỌC RÕ] cho cụm thật sự bị che/nhoè không đọc được. Cuối khối code, sau một dòng ---, liệt kê ngắn các chỗ [KHÔNG ĐỌC RÕ] nếu có.`;
+
+/* ================= ĐỀ MẪU TOÁN HỌC ================= */
+const SAMPLE = `PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn
+HD: Thí sinh trả lời từ câu 1 đến câu 3. Mỗi câu hỏi thí sinh chỉ chọn một phương án.
+Câu 1: Cho hàm số $y = f(x)$ có bảng biến thiên như sau:
+[BBT: x: -∞, -1, 1, +∞ | y': +, 0, -, 0, + | y: -∞ ↗ 3 ↘ -1 ↗ +∞]
+Giá trị cực tiểu của hàm số đã cho bằng
+A. $-1$.
+B. $1$.
+C. $3$.
+D. $-3$.
+Câu 2: Tích phân $I = \\int_{0}^{1} \\frac{2x + 1}{x^2 + x + 1}\\,dx$ có giá trị bằng
+A. $\\ln 3$.
+B. $\\ln 2$.
+C. $\\frac{1}{2}\\ln 3$.
+D. $2\\ln 3$.
+Câu 3: Đường cong trong hình bên là đồ thị của hàm số nào dưới đây?
+[ĐỒ THỊ HÀM: y = (2*x - 1)/(x - 1) | x: (-2,5; 4,5) | y: (-2; 6) | tcđ: 1 | tcn: 2 | điểm: (0; 1) (2; 3)]
+A. $y = \\frac{2x - 1}{x - 1}$.
+B. $y = \\frac{x + 1}{x - 1}$.
+C. $y = \\frac{2x + 1}{x + 1}$.
+D. $y = \\frac{2x - 3}{x - 1}$.
+PHẦN II. Câu trắc nghiệm đúng sai
+HD: Thí sinh trả lời câu 1. Trong mỗi ý a), b), c), d), thí sinh chọn đúng hoặc sai.
+Câu 1: Cho hàm số $y = x^3 - 3x + 1$ có đồ thị $(C)$ như hình vẽ (phần gạch sọc là miền phẳng giới hạn bởi $(C)$, trục $Ox$ và hai đường thẳng $x = -1$, $x = 1$).
+[ĐỒ THỊ HÀM: y = x^3 - 3*x + 1 | x: (-2,6; 2,6) | y: (-2,5; 4) | điểm: (-1; 3) (1; -1) | tô: (-1; 1)]
+a) Đạo hàm của hàm số là $y' = 3x^2 - 3$.
+b) Hàm số nghịch biến trên khoảng $(-1; 1)$.
+c) Giới hạn $\\lim_{x \\to +\\infty} \\frac{f(x)}{x^3} = 1$.
+d) Diện tích hình phẳng gạch sọc bằng $\\int_{-1}^{1} \\left|x^3 - 3x + 1\\right|\\,dx$.
+PHẦN III. Câu tự luận
+Câu 1 (2,0 điểm):
+1.1. Giải hệ phương trình sau trên $\\mathbb{R}$:
+PT: \\begin{cases} \\sqrt{x + 1} + \\frac{2}{y - 1} = 4 \\\\ 2\\sqrt{x + 1} - \\frac{1}{y - 1} = 3 \\end{cases}
+1.2. Trong không gian $Oxyz$, cho $\\overrightarrow{AB} = (1; -2; 2)$ và hình chóp $S.ABCD$ có góc $\\widehat{SAB} = 60^\\circ$. Tính tổng $S = \\sum_{k=1}^{5} \\frac{1}{k(k+1)}$.
+[HÌNH: hình học không gian | hình chóp S.ABCD đáy hình vuông cạnh a, SA vuông góc đáy]
+Kết quả khảo sát điểm kiểm tra Toán của lớp 12A:
+| Điểm | $[5; 6)$ | $[6; 7)$ | $[7; 8)$ | $[8; 9)$ | $[9; 10]$ |
+| Số học sinh | $4$ | $8$ | $14$ | $10$ | $4$ |
+[BIỂU ĐỒ: x: Điểm | y: Số học sinh | Lớp 12A: (5,5; 4) (6,5; 8) (7,5; 14) (8,5; 10) (9,5; 4) | kiểu: cột]`;
+
+/* ================= LÕI CÔNG THỨC VIETFORMULA V2 (ĐỦ 11 LOẠI NÚT) ================= */
+const VF = {
+  run:(text,role="text")=>({type:"run",role,text}),
+  row:(children)=>({type:"row",children:children||[]}),
+  fraction:(num,den,variant=0)=>({type:"fraction",variant,children:[num||VF.row([]),den||VF.row([])]}),
+  script:(base,sup,sub,variant=0)=>({type:"script",variant,children:[base||VF.row([]),sup||VF.row([]),sub||VF.row([])]}),
+  root:(rad,idx)=>idx?({type:"root",variant:0,children:[rad||VF.row([]),idx]}):({type:"root",variant:0,children:[rad||VF.row([])]}),
+  arrow:(variant,above,below)=>({type:"arrow",variant:variant||0,length:2.4,children:[above||VF.row([]),below||VF.row([])]}),
+  accent:(content,variant=2)=>({type:"accent",variant,children:[content||VF.row([])]}),
+  fence:(content,variant=0)=>({type:"fence",variant,children:[content||VF.row([])]}),
+  matrix:(columns,children,variant=0)=>({type:"matrix",variant,columns,children:children||[]}),
+  largeop:(variant,body,upper,lower)=>({type:"largeop",variant,children:[body||VF.row([]),upper||VF.row([]),lower||VF.row([])]}),
+  pile:(lines,variant=0)=>({type:"pile",variant,children:lines||[]}),
+  doc:(root)=>({format:"VietFormula",version:2,font:"Times New Roman",sizePt:12,bold:false,root:root.type==="row"?root:VF.row([root])})
+};
+
+const mctx = document.createElement("canvas").getContext("2d");
+function textW(s,pt,italic,bold){
+  mctx.font=(italic?"italic ":"")+(bold?"bold ":"")+(pt*96/72)+"px 'Times New Roman',Times,serif";
+  return mctx.measureText(s).width*72/96;
+}
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+/* Bộ layout SVG cho toàn bộ 11 loại nút VietFormula v2 (đơn vị pt, y là baseline) */
+function lay(n, pt) {
+  if (!n) return {w:0,asc:0,desc:0,ia:0,id:0,svg:()=>""};
+  if (n.type === "run") {
+    const t = n.text || "";
+    const it = n.role === "variable";
+    const w = textW(t, pt, it);
+    const tall = /[A-ZĐ0-9bdfhklt()\[\]{}\/|∫∑∏√]/.test(t) || t.normalize("NFD").length > t.length;
+    const low = /[gjpqyç(),;\[\]{}]/.test(t);
+    return {
+      w, asc: pt * .72, desc: pt * .22,
+      ia: t.trim() ? pt * (tall ? .70 : .47) : 0,
+      id: low ? pt * .21 : 0,
+      svg: (x, y) => t ? `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${pt.toFixed(2)}"${it?' font-style="italic"':""}>${esc(t)}</text>` : ""
+    };
+  }
+  if (n.type === "row") {
+    const parts = (n.children || []).map(c => lay(c, pt));
+    let w = 0, asc = 0, desc = 0, ia = 0, id = 0;
+    for (const p of parts) { w += p.w; asc = Math.max(asc, p.asc); desc = Math.max(desc, p.desc); ia = Math.max(ia, p.ia || 0); id = Math.max(id, p.id || 0); }
+    return { w, asc, desc, ia, id, svg: (x, y) => { let s = "", cx = x; for (const p of parts) { s += p.svg(cx, y); cx += p.w; } return s; } };
+  }
+  if (n.type === "script") {
+    const sp = Math.max(pt * .68, 6.2);
+    const b = lay(n.children[0], pt), su = lay(n.children[1], sp), sb = lay(n.children[2], sp);
+    const up = Math.max(pt * .42, (b.ia || pt * .55) - sp * .25);
+    const dn = pt * .24;
+    const sw = Math.max(su.w, sb.w) + (su.w || sb.w ? pt * .04 : 0);
+    const asc = Math.max(b.asc, su.w ? up + su.asc : 0);
+    const desc = Math.max(b.desc, sb.w ? dn + sb.desc : 0);
+    const ia = Math.max(b.ia || 0, su.w ? up + (su.ia || 0) : 0);
+    const id = Math.max(b.id || 0, sb.w ? dn + (sb.id || 0) : 0);
+    if (n.variant === 1) {
+      return { w: sw + b.w, asc, desc, ia, id, svg: (x, y) => su.svg(x + sw - su.w - pt * .03, y - up) + sb.svg(x + sw - sb.w - pt * .03, y + dn) + b.svg(x + sw, y) };
+    }
+    return { w: b.w + sw, asc, desc, ia, id, svg: (x, y) => b.svg(x, y) + su.svg(x + b.w + pt * .02, y - up) + sb.svg(x + b.w + pt * .02, y + dn) };
+  }
+  if (n.type === "fraction") {
+    const fpt = Math.max(pt * .86, 7);
+    const num = lay(n.children[0], fpt), den = lay(n.children[1], fpt);
+    const padX = pt * .16, w = Math.max(num.w, den.w) + padX * 2;
+    const bar = Math.max(.45, pt * .048), axis = pt * .26, gap = pt * .11 + bar / 2;
+    const top = axis + gap + num.desc, bottom = -axis + gap + den.asc;
+    const asc = Math.max(pt * .72, top + num.asc), desc = Math.max(pt * .22, bottom + den.desc);
+    return {
+      w, asc, desc, ia: asc, id: desc,
+      svg: (x, y) => num.svg(x + (w - num.w) / 2, y - top)
+        + `<line x1="${(x + pt * .04).toFixed(2)}" y1="${(y - axis).toFixed(2)}" x2="${(x + w - pt * .04).toFixed(2)}" y2="${(y - axis).toFixed(2)}" stroke="#000" stroke-width="${bar.toFixed(2)}"/>`
+        + den.svg(x + (w - den.w) / 2, y + bottom)
+    };
+  }
+  if (n.type === "root") {
+    const rad = lay(n.children[0], pt);
+    const idx = n.children[1] ? lay(n.children[1], Math.max(pt * .58, 6)) : null;
+    const rule = Math.max(.45, pt * .048), topGap = pt * .14;
+    const innerAsc = Math.max(rad.asc, pt * .72) + topGap + rule;
+    const innerDesc = Math.max(rad.desc, pt * .18);
+    const radW = pt * .58;
+    const idxW = idx && idx.w > 0 ? Math.max(0, idx.w - radW * .35) : 0;
+    const totalW = idxW + radW + rad.w + pt * .12;
+    const asc = Math.max(innerAsc, idx && idx.w ? innerAsc * .55 + idx.asc : 0);
+    return {
+      w: totalW, asc, desc: innerDesc, ia: asc, id: innerDesc,
+      svg: (x, y) => {
+        const rx = x + idxW, topY = y - innerAsc + rule / 2, botY = y + innerDesc - pt * .04;
+        const midY = y - innerAsc * .22;
+        const d = `M${rx.toFixed(2)} ${(midY + pt * .06).toFixed(2)} L${(rx + radW * .22).toFixed(2)} ${midY.toFixed(2)} L${(rx + radW * .48).toFixed(2)} ${botY.toFixed(2)} L${(rx + radW * .95).toFixed(2)} ${topY.toFixed(2)} L${(x + totalW - pt * .04).toFixed(2)} ${topY.toFixed(2)}`;
+        let s = `<path d="${d}" fill="none" stroke="#000" stroke-width="${rule.toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        if (idx && idx.w > 0) s += idx.svg(x + idxW + radW * .38 - idx.w, midY - pt * .08);
+        s += rad.svg(rx + radW + pt * .02, y);
+        return s;
+      }
+    };
+  }
+  if (n.type === "accent") {
+    const c = lay(n.children[0], pt), v = n.variant || 0;
+    const gap = pt * .12, h = v === 1 ? pt * .08 : pt * .26;
+    const topYOff = Math.max(c.ia || c.asc, pt * .62) + gap;
+    const asc = topYOff + h + pt * .06;
+    const sw = Math.max(.45, pt * .048);
+    return {
+      w: c.w + pt * .08, asc, desc: c.desc, ia: asc, id: c.id,
+      svg: (x, y) => {
+        const bx = x + pt * .04, x1 = bx, x2 = bx + c.w, mid = (x1 + x2) / 2, yy = y - topYOff;
+        let mark = "";
+        if (v === 0) { // mũ rộng (góc ABC)
+          mark = `<path d="M${x1.toFixed(2)} ${yy.toFixed(2)} L${mid.toFixed(2)} ${(yy - h).toFixed(2)} L${x2.toFixed(2)} ${yy.toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round"/>`;
+        } else if (v === 1) { // gạch trên
+          mark = `<line x1="${x1.toFixed(2)}" y1="${(yy - h * .5).toFixed(2)}" x2="${x2.toFixed(2)}" y2="${(yy - h * .5).toFixed(2)}" stroke="#000" stroke-width="${sw.toFixed(2)}"/>`;
+        } else { // vectơ (variant 2)
+          const ay = yy - h * .45, ah = pt * .16;
+          mark = `<line x1="${x1.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${(x2 - ah * .4).toFixed(2)}" y2="${ay.toFixed(2)}" stroke="#000" stroke-width="${sw.toFixed(2)}"/>`
+            + `<path d="M${(x2 - ah).toFixed(2)} ${(ay - ah * .65).toFixed(2)} L${x2.toFixed(2)} ${ay.toFixed(2)} L${(x2 - ah).toFixed(2)} ${(ay + ah * .65).toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+        return c.svg(bx, y) + mark;
+      }
+    };
+  }
+  if (n.type === "fence") {
+    const c = lay(n.children[0], pt), v = n.variant || 0;
+    const asc = Math.max(c.asc, pt * .74) + pt * .06, desc = Math.max(c.desc, pt * .24) + pt * .06;
+    const H = asc + desc, sw = Math.max(.55, pt * .05);
+    const hasRight = v !== 5;
+    const fw = v === 3 ? pt * .24 : v === 4 ? pt * .36 : v === 2 || v === 5 ? pt * .46 : pt * .34;
+    const drawDelim = (side, x0, topY, botY) => {
+      const midY = (topY + botY) / 2, xm = x0 + fw / 2;
+      if (v === 0) { // ()
+        const dx = side === 0 ? fw * .32 : -fw * .32;
+        const xEdge = side === 0 ? x0 + fw * .82 : x0 + fw * .18;
+        return `<path d="M${xEdge.toFixed(2)} ${topY.toFixed(2)} Q${(xEdge - dx * 2.2).toFixed(2)} ${midY.toFixed(2)} ${xEdge.toFixed(2)} ${botY.toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}" stroke-linecap="round"/>`;
+      }
+      if (v === 1) { // []
+        const x1 = side === 0 ? x0 + fw * .25 : x0 + fw * .75, x2 = side === 0 ? x0 + fw * .85 : x0 + fw * .15;
+        return `<path d="M${x2.toFixed(2)} ${topY.toFixed(2)} L${x1.toFixed(2)} ${topY.toFixed(2)} L${x1.toFixed(2)} ${botY.toFixed(2)} L${x2.toFixed(2)} ${botY.toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}"/>`;
+      }
+      if (v === 2 || v === 5) { // {} hoặc ngoặc nhọn trái cho hệ
+        const s = side === 0 ? 1 : -1;
+        const xOut = side === 0 ? x0 + fw * .12 : x0 + fw * .88;
+        const xMid = x0 + fw * .52;
+        const xIn = side === 0 ? x0 + fw * .88 : x0 + fw * .12;
+        const r = Math.min(fw * .42, H * .16);
+        return `<path d="M${xIn.toFixed(2)} ${topY.toFixed(2)} Q${xMid.toFixed(2)} ${topY.toFixed(2)} ${xMid.toFixed(2)} ${(topY + r).toFixed(2)} L${xMid.toFixed(2)} ${(midY - r).toFixed(2)} Q${xMid.toFixed(2)} ${midY.toFixed(2)} ${xOut.toFixed(2)} ${midY.toFixed(2)} Q${xMid.toFixed(2)} ${midY.toFixed(2)} ${xMid.toFixed(2)} ${(midY + r).toFixed(2)} L${xMid.toFixed(2)} ${(botY - r).toFixed(2)} Q${xMid.toFixed(2)} ${botY.toFixed(2)} ${xIn.toFixed(2)} ${botY.toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}" stroke-linecap="round"/>`;
+      }
+      if (v === 3) { // | |
+        return `<line x1="${xm.toFixed(2)}" y1="${topY.toFixed(2)}" x2="${xm.toFixed(2)}" y2="${botY.toFixed(2)}" stroke="#000" stroke-width="${sw.toFixed(2)}"/>`;
+      }
+      if (v === 4) { // || ||
+        const d = pt * .07;
+        return `<line x1="${(xm - d).toFixed(2)}" y1="${topY.toFixed(2)}" x2="${(xm - d).toFixed(2)}" y2="${botY.toFixed(2)}" stroke="#000" stroke-width="${sw.toFixed(2)}"/>`
+          + `<line x1="${(xm + d).toFixed(2)}" y1="${topY.toFixed(2)}" x2="${(xm + d).toFixed(2)}" y2="${botY.toFixed(2)}" stroke="#000" stroke-width="${sw.toFixed(2)}"/>`;
+      }
+      // v === 6: angle <>
+      const x1 = side === 0 ? x0 + fw * .8 : x0 + fw * .2, x2 = side === 0 ? x0 + fw * .2 : x0 + fw * .8;
+      return `<path d="M${x1.toFixed(2)} ${topY.toFixed(2)} L${x2.toFixed(2)} ${midY.toFixed(2)} L${x1.toFixed(2)} ${botY.toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round"/>`;
+    };
+    const gap = pt * .08, totalW = fw + gap + c.w + (hasRight ? gap + fw : pt * .06);
+    return {
+      w: totalW, asc, desc, ia: asc, id: desc,
+      svg: (x, y) => {
+        const topY = y - asc + pt * .04, botY = y + desc - pt * .04;
+        return drawDelim(0, x, topY, botY) + c.svg(x + fw + gap, y) + (hasRight ? drawDelim(1, x + fw + gap + c.w + gap, topY, botY) : "");
+      }
+    };
+  }
+  if (n.type === "largeop") {
+    const v = n.variant || 0;
+    const body = lay(n.children[0], pt);
+    const lp = Math.max(pt * .66, 6.5);
+    const hi = lay(n.children[1], lp), lo = lay(n.children[2], lp);
+    if (v === 6) { // lim
+      const limW = textW("lim", pt, false);
+      const colW = Math.max(limW, lo.w, hi.w);
+      const loGap = pt * .12, hiGap = pt * .10;
+      const asc = Math.max(pt * .72, body.asc, hi.w ? pt * .72 + hiGap + hi.asc + hi.desc : 0);
+      const desc = Math.max(pt * .22, body.desc, lo.w ? pt * .20 + loGap + lo.asc + lo.desc : 0);
+      const sp = body.w ? pt * .22 : 0;
+      return {
+        w: colW + sp + body.w, asc, desc, ia: asc, id: desc,
+        svg: (x, y) => `<text x="${(x + (colW - limW) / 2).toFixed(2)}" y="${y.toFixed(2)}" font-size="${pt.toFixed(2)}">lim</text>`
+          + (lo.w ? lo.svg(x + (colW - lo.w) / 2, y + pt * .20 + loGap + lo.asc) : "")
+          + (hi.w ? hi.svg(x + (colW - hi.w) / 2, y - pt * .72 - hiGap - hi.desc) : "")
+          + body.svg(x + colW + sp, y)
+      };
+    }
+    const syms = ["∑", "∏", "∫", "∬", "∭", "∮"];
+    const isInt = v >= 2;
+    const opPt = isInt ? pt * 1.72 : pt * 1.48;
+    const sym = syms[v] || "∫";
+    const symW = textW(sym, opPt, false);
+    const opAsc = opPt * .56, opDesc = opPt * .34;
+    if (isInt) { // cận đặt bên phải tích phân
+      const limW = Math.max(hi.w, lo.w);
+      const asc = Math.max(opAsc, body.asc, hi.w ? opAsc * .72 + hi.asc : 0);
+      const desc = Math.max(opDesc, body.desc, lo.w ? opDesc * .75 + lo.desc : 0);
+      const gap = body.w ? pt * .18 : 0;
+      return {
+        w: symW + limW + gap + body.w, asc, desc, ia: asc, id: desc,
+        svg: (x, y) => `<text x="${x.toFixed(2)}" y="${(y + opPt * .14).toFixed(2)}" font-size="${opPt.toFixed(2)}">${sym}</text>`
+          + (hi.w ? hi.svg(x + symW * .95, y - opAsc * .68) : "")
+          + (lo.w ? lo.svg(x + symW * .82, y + opDesc * .82) : "")
+          + body.svg(x + symW + limW + gap, y)
+      };
+    }
+    // sum / prod: cận trên dưới căn giữa
+    const colW = Math.max(symW, hi.w, lo.w);
+    const gapV = pt * .10;
+    const asc = Math.max(opAsc, body.asc, hi.w ? opAsc + gapV + hi.asc + hi.desc : 0);
+    const desc = Math.max(opDesc, body.desc, lo.w ? opDesc + gapV + lo.asc + lo.desc : 0);
+    const sp = body.w ? pt * .20 : 0;
+    return {
+      w: colW + sp + body.w, asc, desc, ia: asc, id: desc,
+      svg: (x, y) => `<text x="${(x + (colW - symW) / 2).toFixed(2)}" y="${(y + opPt * .12).toFixed(2)}" font-size="${opPt.toFixed(2)}">${sym}</text>`
+        + (hi.w ? hi.svg(x + (colW - hi.w) / 2, y - opAsc - gapV - hi.desc) : "")
+        + (lo.w ? lo.svg(x + (colW - lo.w) / 2, y + opDesc + gapV + lo.asc) : "")
+        + body.svg(x + colW + sp, y)
+    };
+  }
+  if (n.type === "pile") {
+    const lines = (n.children || []).map(c => lay(c, pt));
+    if (!lines.length) return {w:0,asc:0,desc:0,ia:0,id:0,svg:()=>""};
+    const gap = pt * .28;
+    const w = Math.max(...lines.map(l => l.w));
+    const totalH = lines.reduce((s, l) => s + Math.max(l.asc, pt * .7) + Math.max(l.desc, pt * .22), 0) + gap * (lines.length - 1);
+    const axis = pt * .26;
+    const asc = totalH / 2 + axis, desc = totalH / 2 - axis;
+    return {
+      w, asc, desc, ia: asc, id: desc,
+      svg: (x, y) => {
+        let s = "", cy = y - asc;
+        for (const l of lines) {
+          const la = Math.max(l.asc, pt * .7), ld = Math.max(l.desc, pt * .22);
+          const lx = n.variant === 2 ? x + (w - l.w) / 2 : x;
+          s += l.svg(lx, cy + la);
+          cy += la + ld + gap;
+        }
+        return s;
+      }
+    };
+  }
+  if (n.type === "matrix") {
+    const cols = Math.max(1, n.columns || 2), cells = (n.children || []).map(c => lay(c, pt));
+    const rows = Math.ceil(cells.length / cols);
+    const colW = Array(cols).fill(0), rowA = Array(rows).fill(pt * .7), rowD = Array(rows).fill(pt * .22);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const it = cells[r * cols + c]; if (!it) continue;
+      colW[c] = Math.max(colW[c], it.w); rowA[r] = Math.max(rowA[r], it.asc); rowD[r] = Math.max(rowD[r], it.desc);
+    }
+    const cgap = pt * .65, rgap = pt * .26;
+    const innerW = colW.reduce((a, b) => a + b, 0) + cgap * (cols - 1);
+    const innerH = rowA.reduce((s, a, i) => s + a + rowD[i], 0) + rgap * (rows - 1);
+    const axis = pt * .26;
+    const core = {
+      w: innerW, asc: innerH / 2 + axis, desc: innerH / 2 - axis, ia: innerH / 2 + axis, id: innerH / 2 - axis,
+      svg: (x, y) => {
+        let s = "", cy = y - (innerH / 2 + axis);
+        for (let r = 0; r < rows; r++) {
+          let cx = x;
+          for (let c = 0; c < cols; c++) {
+            const it = cells[r * cols + c];
+            if (it) s += it.svg(cx + (colW[c] - it.w) / 2, cy + rowA[r]);
+            cx += colW[c] + cgap;
+          }
+          cy += rowA[r] + rowD[r] + rgap;
+        }
+        return s;
+      }
+    };
+    const v = n.variant || 0;
+    if (v === 3) return core;
+    const fenceMap = {0: 1, 1: 0, 2: 3, 4: 5};
+    return lay(VF.fence({type:"_raw", _lay:core}, fenceMap[v] ?? 0), pt);
+  }
+  if (n.type === "_raw") return n._lay;
+  if (n.type === "arrow") {
+    const em = pt, lp = pt * .62, ab = lay(n.children[0], lp), bl = lay(n.children[1], lp);
+    const hasUp = ab.w > 0, hasDn = bl.w > 0;
+    const L = Math.max(em * (n.length || 2.0), hasUp ? ab.w + em * .7 : 0, hasDn ? bl.w + em * .7 : 0), out = em * .20, W = L + out * 2;
+    const axis = em * .26, sw = em * .055, ang = 38 * Math.PI / 180, bl_ = em * .36, gap = em * .22;
+    const v = n.variant || 0;
+    const asc = Math.max(em * .64, axis + (hasUp ? ab.asc + ab.desc + gap : em * .25));
+    const desc = Math.max(em * .22, (hasDn ? bl.asc + bl.desc + gap - axis : 0));
+    return {
+      w: W, asc, desc, ia: asc, id: desc,
+      svg: (x, y) => {
+        const x1 = x + out, x2 = x + out + L, ay = y - axis;
+        let s = `<line x1="${x1.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${ay.toFixed(2)}" stroke="#000" stroke-width="${sw.toFixed(2)}"/>`;
+        if (v !== 1) s += `<path d="M${(x2 - bl_ * Math.cos(ang)).toFixed(2)} ${(ay - bl_ * Math.sin(ang)).toFixed(2)} L${x2.toFixed(2)} ${ay.toFixed(2)} L${(x2 - bl_ * Math.cos(ang)).toFixed(2)} ${(ay + bl_ * Math.sin(ang)).toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        if (v === 1 || v === 2) s += `<path d="M${(x1 + bl_ * Math.cos(ang)).toFixed(2)} ${(ay - bl_ * Math.sin(ang)).toFixed(2)} L${x1.toFixed(2)} ${ay.toFixed(2)} L${(x1 + bl_ * Math.cos(ang)).toFixed(2)} ${(ay + bl_ * Math.sin(ang)).toFixed(2)}" fill="none" stroke="#000" stroke-width="${sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        if (hasUp) s += ab.svg(x + (W - ab.w) / 2, ay - gap - ab.desc);
+        if (hasDn) s += bl.svg(x + (W - bl.w) / 2, ay + gap + bl.asc);
+        return s;
+      }
+    };
+  }
+  return {w:0,asc:0,desc:0,ia:0,id:0,svg:()=>""};
+}
+
+function vfSVG(doc) {
+  const pt = doc.sizePt || 12, L = lay(doc.root, pt), pad = .7, W = Math.max(4, L.w + pad * 2), H = Math.max(8, L.asc + L.desc + pad * 2);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="vf" width="${W.toFixed(2)}pt" height="${H.toFixed(2)}pt" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" font-family="Times New Roman, Times, serif" fill="#000">${L.svg(pad, pad + L.asc)}</svg>`;
+  return { svg, W, H, descent: L.desc + pad };
+}
+
+/* ================= PARSER LATEX TOÁN -> VIETFORMULA V2 ================= */
+const MATH_SYMS = {
+  pm:"±", mp:"∓", times:"×", cdot:"·", div:"÷", le:"≤", leq:"≤", ge:"≥", geq:"≥", ne:"≠", neq:"≠", approx:"≈", equiv:"≡",
+  infty:"∞", in:"∈", notin:"∉", subset:"⊂", subseteq:"⊆", supset:"⊃", cup:"∪", cap:"∩", emptyset:"∅", varnothing:"∅",
+  forall:"∀", exists:"∃", Rightarrow:"⇒", Leftrightarrow:"⇔", Leftarrow:"⇐", to:"→", rightarrow:"→", leftarrow:"←", leftrightarrow:"↔",
+  perp:"⊥", parallel:"∥", angle:"∠", triangle:"△", circ:"°", degree:"°", ldots:"…", cdots:"⋯", prime:"′",
+  alpha:"α", beta:"β", gamma:"γ", delta:"δ", epsilon:"ε", varepsilon:"ε", zeta:"ζ", eta:"η", theta:"θ", lambda:"λ", mu:"μ", nu:"ν", xi:"ξ", pi:"π", rho:"ρ", sigma:"σ", tau:"τ", phi:"φ", varphi:"φ", chi:"χ", psi:"ψ", omega:"ω",
+  Gamma:"Γ", Delta:"Δ", Theta:"Θ", Lambda:"Λ", Xi:"Ξ", Pi:"Π", Sigma:"Σ", Phi:"Φ", Psi:"Ψ", Omega:"Ω",
+  "{":"{", "}":"}", "|":"‖", "%":"%", ",":" ", ";":" ", " ":" ", quad:"  ", qquad:"    "
+};
+const MATH_FUNCS = new Set(["sin","cos","tan","cot","sec","csc","arcsin","arccos","arctan","sinh","cosh","tanh","ln","log","lg","exp","max","min","det","deg","gcd","lcm","sup","inf","arg","mod"]);
+const LARGE_OPS = {sum:0, prod:1, int:2, iint:3, iiint:4, oint:5, lim:6};
+const BB_MAP = {R:"ℝ", N:"ℕ", Z:"ℤ", Q:"ℚ", C:"ℂ", P:"ℙ", E:"𝔼"};
+
+function latexToVF(src) {
+  let i = 0;
+  const s = String(src || "").trim();
+  const skip = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  const readGroup = () => {
+    skip();
+    if (i >= s.length) return "";
+    if (s[i] === "{") {
+      let d = 0, st = i + 1;
+      for (; i < s.length; i++) {
+        if (s[i] === "\\" && i + 1 < s.length) { i++; continue; }
+        if (s[i] === "{") d++;
+        else if (s[i] === "}" && --d === 0) { const out = s.slice(st, i); i++; return out; }
+      }
+      return s.slice(st);
+    }
+    if (s[i] === "\\") {
+      const m = s.slice(i).match(/^\\([A-Za-z]+|.)/);
+      if (m) { i += m[0].length; return m[0]; }
+    }
+    return s[i++];
+  };
+  const readBracket = () => {
+    skip();
+    if (s[i] !== "[") return null;
+    let d = 0, st = i + 1;
+    for (; i < s.length; i++) {
+      if (s[i] === "[") d++;
+      else if (s[i] === "]" && --d === 0) { const out = s.slice(st, i); i++; return out; }
+    }
+    return null;
+  };
+  const readUntilRight = () => {
+    let d = 1, st = i;
+    while (i < s.length) {
+      if (s.startsWith("\\left", i)) { d++; i += 5; continue; }
+      if (s.startsWith("\\right", i)) {
+        if (--d === 0) {
+          const inner = s.slice(st, i);
+          i += 6; skip();
+          let rd = s[i] || ".";
+          if (rd === "\\") { const m = s.slice(i).match(/^\\([A-Za-z]+|.)/); rd = m ? m[0] : "."; i += rd.length; }
+          else i++;
+          return [inner, rd];
+        }
+        i += 6; continue;
+      }
+      i++;
+    }
+    return [s.slice(st), "."];
+  };
+  const readEnv = env => {
+    const endTok = `\\end{${env}}`;
+    const idx = s.indexOf(endTok, i);
+    const body = idx >= 0 ? s.slice(i, idx) : s.slice(i);
+    i = idx >= 0 ? idx + endTok.length : s.length;
+    return body;
+  };
+
+  function parseRow() {
+    const nodes = [];
+    const pushOp = t => nodes.push(VF.run(t, "operator"));
+    const pushTxt = t => nodes.push(VF.run(t, "text"));
+    const pushVar = t => nodes.push(VF.run(t, "variable"));
+
+    while (i < s.length) {
+      skip();
+      if (i >= s.length) break;
+      const ch = s[i];
+      if (ch === "{") {
+        const inner = readGroup();
+        const sub = latexToVF(inner);
+        nodes.push(sub.children.length === 1 ? sub.children[0] : sub);
+        continue;
+      }
+      if (ch === "^" || ch === "_") {
+        let sup = null, sub = null;
+        while (i < s.length) {
+          skip();
+          if (s[i] === "^") { i++; sup = latexToVF(readGroup()); }
+          else if (s[i] === "_") { i++; sub = latexToVF(readGroup()); }
+          else break;
+        }
+        const base = nodes.pop() || VF.row([]);
+        nodes.push(VF.script(base, sup, sub, 0));
+        continue;
+      }
+      if (ch === "'") {
+        let pr = ""; while (s[i] === "'") { pr += "′"; i++; }
+        const base = nodes.pop() || VF.row([]);
+        nodes.push(VF.script(base, VF.row([VF.run(pr, "operator")]), null, 0));
+        continue;
+      }
+      if (ch === "\\") {
+        const m = s.slice(i).match(/^\\([A-Za-z]+|.)/);
+        if (!m) { i++; continue; }
+        const cmd = m[1]; i += m[0].length;
+        if (cmd === "frac" || cmd === "dfrac" || cmd === "tfrac") {
+          const num = latexToVF(readGroup()), den = latexToVF(readGroup());
+          nodes.push(VF.fraction(num, den, 0)); continue;
+        }
+        if (cmd === "sqrt") {
+          const idxStr = readBracket();
+          const rad = latexToVF(readGroup());
+          nodes.push(VF.root(rad, idxStr ? latexToVF(idxStr) : null)); continue;
+        }
+        if (cmd === "vec" || cmd === "overrightarrow") {
+          nodes.push(VF.accent(latexToVF(readGroup()), 2)); continue;
+        }
+        if (cmd === "overline" || cmd === "bar") {
+          nodes.push(VF.accent(latexToVF(readGroup()), 1)); continue;
+        }
+        if (cmd === "widehat" || cmd === "hat") {
+          nodes.push(VF.accent(latexToVF(readGroup()), 0)); continue;
+        }
+        if (cmd === "text" || cmd === "mathrm" || cmd === "operatorname") {
+          pushTxt(readGroup()); continue;
+        }
+        if (cmd === "mathbb") {
+          const g = readGroup().trim();
+          pushTxt(BB_MAP[g] || g); continue;
+        }
+        if (cmd === "left") {
+          skip();
+          let ld = s[i] || "(";
+          if (ld === "\\") { const mm = s.slice(i).match(/^\\([A-Za-z]+|.)/); ld = mm ? mm[0] : "("; i += ld.length; }
+          else i++;
+          const [inner, rd] = readUntilRight();
+          const v = ld === "[" ? 1 : (ld === "\\{" ? (rd === "." ? 5 : 2) : (ld === "|" ? 3 : (ld === "\\|" ? 4 : (ld === "\\langle" ? 6 : 0))));
+          nodes.push(VF.fence(latexToVF(inner), v)); continue;
+        }
+        if (cmd === "begin") {
+          const env = readGroup().trim();
+          const body = readEnv(env);
+          const rowsRaw = body.split(/\\\\/).map(x => x.trim()).filter(Boolean);
+          if (env === "cases") {
+            const lines = rowsRaw.map(r => latexToVF(r.replace(/&/g, "  ")));
+            nodes.push(VF.fence(VF.pile(lines, 0), 5)); continue;
+          }
+          if (env === "aligned" || env === "align" || env === "align*") {
+            const lines = rowsRaw.map(r => latexToVF(r.replace(/&/g, "")));
+            nodes.push(VF.pile(lines, 1)); continue;
+          }
+          const envMap = {bmatrix:0, pmatrix:1, vmatrix:2, matrix:3};
+          if (envMap[env] !== undefined) {
+            const grid = rowsRaw.map(r => r.split("&").map(c => latexToVF(c.trim())));
+            const cols = Math.max(1, ...grid.map(r => r.length));
+            const flat = [];
+            for (const r of grid) for (let c = 0; c < cols; c++) flat.push(r[c] || VF.row([]));
+            nodes.push(VF.matrix(cols, flat, envMap[env])); continue;
+          }
+          nodes.push(latexToVF(body)); continue;
+        }
+        if (LARGE_OPS[cmd] !== undefined) {
+          const v = LARGE_OPS[cmd];
+          let hi = null, lo = null;
+          while (i < s.length) {
+            skip();
+            if (s[i] === "^") { i++; hi = latexToVF(readGroup()); }
+            else if (s[i] === "_") { i++; lo = latexToVF(readGroup()); }
+            else break;
+          }
+          nodes.push(VF.largeop(v, VF.row([]), hi, lo)); continue;
+        }
+        if (MATH_FUNCS.has(cmd)) { pushOp(cmd); continue; }
+        if (MATH_SYMS[cmd] !== undefined) {
+          const sym = MATH_SYMS[cmd];
+          const isBin = /[±∓×·÷≤≥≠≈≡∈∉⊂⊆⊃∪∩⇒⇔⇐→←↔⊥∥]/.test(sym);
+          pushOp(isBin ? " " + sym + " " : sym); continue;
+        }
+        pushTxt(cmd); continue;
+      }
+      if (/[0-9]/.test(ch)) {
+        const m = s.slice(i).match(/^\d+(?:[.,]\d+)?/);
+        pushTxt(m[0]); i += m[0].length; continue;
+      }
+      if (/[A-Za-z]/.test(ch)) {
+        // Kiểm tra dx, dy, dt sau tích phân
+        if (ch === "d" && i + 1 < s.length && /[xytuvs]/.test(s[i + 1]) && !/[A-Za-z]/.test(s[i + 2] || "")) {
+          const prev = nodes[nodes.length - 1];
+          if (prev && prev.type === "run" && /\s$/.test(prev.text)) {
+            pushOp("d"); pushVar(s[i + 1]); i += 2; continue;
+          }
+        }
+        const m = s.slice(i).match(/^[A-Za-z]+/);
+        if (MATH_FUNCS.has(m[0])) { pushOp(m[0]); i += m[0].length; continue; }
+        // Trong Toán, biến đơn lẻ in nghiêng từng chữ (giữ cụm nhiều chữ cái như AB, Ox, Oy cũng in nghiêng)
+        pushVar(ch); i++; continue;
+      }
+      if ("+-=<>".includes(ch)) {
+        const prev = nodes[nodes.length - 1];
+        const unary = !prev || (prev.type === "run" && /[\s(=,;+−\-<>]$/.test(prev.text));
+        const sym = ch === "-" ? "−" : ch;
+        pushOp(unary && (ch === "-" || ch === "+") ? sym : " " + sym + " ");
+        i++; continue;
+      }
+      if (ch === "," || ch === ";") { pushTxt(ch + " "); i++; continue; }
+      if ("()[]|".includes(ch)) { pushOp(ch); i++; continue; }
+      pushTxt(ch); i++;
+    }
+    return VF.row(nodes);
+  }
+  return parseRow();
+}
+
+/* Tách văn bản trong dòng: hỗ trợ $...$, **đậm**, *nghiêng*, [KHÔNG ĐỌC RÕ], và phân số/căn trần */
+function inline(s) {
+  const out = []; let buf = "", bold = false, ital = false;
+  const flush = () => { if (buf) { out.push({k:"t", s:buf, b:bold, i:ital}); buf = ""; } };
+  let i = 0;
+  while (i < s.length) {
+    const rest = s.slice(i);
+    if (rest.startsWith("**")) { flush(); bold = !bold; i += 2; continue; }
+    if (s[i] === "*" && s[i + 1] !== "*") { flush(); ital = !ital; i++; continue; }
+    if (rest.startsWith("[KHÔNG ĐỌC RÕ]")) { flush(); out.push({k:"t", s:"[KHÔNG ĐỌC RÕ]", b:bold, i:ital, unclear:true}); i += 14; continue; }
+    if (s[i] === "$") {
+      const dbl = s[i + 1] === "$";
+      const start = i + (dbl ? 2 : 1);
+      const end = s.indexOf(dbl ? "$$" : "$", start);
+      if (end > start) {
+        flush();
+        const raw = s.slice(start, end).trim();
+        if (raw) out.push({k:"f", doc:VF.doc(latexToVF(raw))});
+        i = end + (dbl ? 2 : 1); continue;
+      }
+    }
+    if (s[i] === "\\" && /^\\(?:[dt]?frac|sqrt|int|iint|sum|prod|lim|vec|overrightarrow|overline|widehat|begin\{)/.test(rest)) {
+      // Nếu người dùng quên bọc $ trên dòng PT: hoặc trong câu, gom tới hết biểu thức hoặc dòng
+      flush();
+      out.push({k:"f", doc:VF.doc(latexToVF(rest))});
+      i = s.length; continue;
+    }
+    buf += s[i++];
+  }
+  flush();
+  return out;
+}
+
+/* ================= VẼ HÌNH TOÁN TỰ ĐỘNG ================= */
+const numVN = t => parseFloat(String(t).trim().replace(/[−–]/g,"-").replace(/\s/g,"").replace(",","."));
+const fmtVN = v => { const r = Math.abs(v) < 1e-9 ? 0 : +v.toPrecision(5); return String(r).replace(".",",").replace("-","−"); };
+
+function miniMathSVG(str, x, y, pt, anchor = "middle") {
+  const s = String(str || "").trim();
+  if (!s) return "";
+  const isMath = /[\\^_{}]|^[+\-−∞0-9.,a-zA-Z]+$/.test(s) && !/[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i.test(s);
+  if (isMath) {
+    const clean = s.replace(/^\$|\$$/g, "").replace(/-∞/g, "-\\infty").replace(/\+∞/g, "+\\infty").replace(/∞/g, "\\infty");
+    const L = lay(latexToVF(clean), pt);
+    const sx = anchor === "middle" ? x - L.w / 2 : anchor === "end" ? x - L.w : x;
+    return L.svg(sx, y + (L.asc - L.desc) / 2);
+  }
+  const w = textW(s, pt, false);
+  const sx = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
+  return `<text x="${sx.toFixed(2)}" y="${(y + pt * .34).toFixed(2)}" font-size="${pt.toFixed(2)}">${esc(s)}</text>`;
+}
+
+/* 1. Bảng biến thiên [BBT: x: -∞, -1, 1, +∞ | y': +, 0, -, 0, + | y: -∞ ↗ 3 ↘ -1 ↗ +∞] */
+function bbtSVG(text) {
+  const segs = text.split("|").map(x => x.trim()).filter(Boolean);
+  let xRow = null, ypRow = null, yRow = null, xName = "x", ypName = "y'", yName = "y";
+  for (const seg of segs) {
+    const m = seg.match(/^([^:]+):\s*(.*)$/);
+    if (!m) continue;
+    const k = m[1].trim(), v = m[2].trim();
+    if (/^x$/i.test(k)) { xName = k; xRow = v.split(",").map(t => t.trim()).filter(Boolean); }
+    else if (/'/.test(k)) { ypName = k; ypRow = v.split(",").map(t => t.trim()).filter(Boolean); }
+    else { yName = k; yRow = v; }
+  }
+  if (!xRow || xRow.length < 2) return null;
+  const n = xRow.length, col0 = 42, padX = 24, step = Math.max(54, Math.min(82, Math.floor(330 / (n - 1))));
+  const W = col0 + padX * 2 + step * (n - 1);
+  const hX = 26, hYp = ypRow ? 26 : 0, hY = yRow ? 66 : 0, H = hX + hYp + hY;
+  const cx = idx => col0 + padX + idx * step;
+  let o = `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" fill="#fff" stroke="#000" stroke-width="0.9"/>`;
+  o += `<line x1="${col0}" y1="0.5" x2="${col0}" y2="${H - 0.5}" stroke="#000" stroke-width="0.9"/>`;
+  if (hYp) o += `<line x1="0.5" y1="${hX}" x2="${W - 0.5}" y2="${hX}" stroke="#000" stroke-width="0.9"/>`;
+  if (hY) o += `<line x1="0.5" y1="${hX + hYp}" x2="${W - 0.5}" y2="${hX + hYp}" stroke="#000" stroke-width="0.9"/>`;
+
+  o += miniMathSVG(xName, col0 / 2, hX / 2, 11);
+  if (hYp) o += miniMathSVG(ypName, col0 / 2, hX + hYp / 2, 11);
+  if (hY) o += miniMathSVG(yName, col0 / 2, hX + hYp + hY / 2, 11);
+
+  xRow.forEach((v, i) => { o += miniMathSVG(v, cx(i), hX / 2, 10.5); });
+
+  const dblBarAt = new Set();
+  if (ypRow) {
+    const midY = hX + hYp / 2;
+    const expected = 2 * n - 3; // dấu, điểm, dấu, điểm, dấu
+    if (ypRow.length === expected) {
+      ypRow.forEach((tok, idx) => {
+        const isPt = idx % 2 === 1;
+        const px = isPt ? cx((idx + 1) / 2) : (cx(idx / 2) + cx(idx / 2 + 1)) / 2;
+        if (tok === "||") {
+          dblBarAt.add((idx + 1) / 2);
+          o += `<line x1="${(px - 1.5).toFixed(1)}" y1="${hX}" x2="${(px - 1.5).toFixed(1)}" y2="${hX + hYp}" stroke="#000" stroke-width="0.8"/>`;
+          o += `<line x1="${(px + 1.5).toFixed(1)}" y1="${hX}" x2="${(px + 1.5).toFixed(1)}" y2="${hX + hYp}" stroke="#000" stroke-width="0.8"/>`;
+        } else o += miniMathSVG(tok === "-" ? "−" : tok, px, midY, 10.5);
+      });
+    } else {
+      ypRow.forEach((tok, idx) => {
+        const px = col0 + padX + (idx / Math.max(1, ypRow.length - 1)) * (step * (n - 1));
+        o += miniMathSVG(tok === "-" ? "−" : tok, px, midY, 10.5);
+      });
+    }
+  }
+
+  if (yRow) {
+    const yTop = hX + hYp + 14, yBot = H - 13, yMid = (yTop + yBot) / 2;
+    // Tách theo ↗, ↘, || (hỗ trợ cả / và \ nếu viết gọn)
+    const tokens = yRow.replace(/\|\|/g, " || ").replace(/↗/g, " ↗ ").replace(/↘/g, " ↘ ").split(/\s+/).filter(Boolean);
+    // Tạo danh sách các nút giá trị và mũi tên
+    const arrows = [], vals = [];
+    let cur = [];
+    for (const tk of tokens) {
+      if (tk === "↗" || tk === "↘" || tk === "||") {
+        vals.push(cur.join(" ")); cur = []; arrows.push(tk);
+      } else cur.push(tk);
+    }
+    if (cur.length) vals.push(cur.join(" "));
+
+    // Gán cột x cho từng nhánh
+    let slot = 0;
+    const pts = []; // {x, y, text}
+    for (let k = 0; k < vals.length; k++) {
+      const prevA = arrows[k - 1], nextA = arrows[k];
+      let py = yMid;
+      if (nextA === "↗" || prevA === "↘") py = yBot;
+      if (nextA === "↘" || prevA === "↗") py = yTop;
+      const isLeftOfBar = nextA === "||", isRightOfBar = prevA === "||";
+      const px = isLeftOfBar ? cx(slot) - 16 : isRightOfBar ? cx(slot) + 16 : cx(slot);
+      pts.push({x: px, y: py, text: vals[k]});
+      if (nextA === "||") {
+        const bx = cx(slot);
+        o += `<line x1="${(bx - 1.5).toFixed(1)}" y1="${hX + hYp}" x2="${(bx - 1.5).toFixed(1)}" y2="${H}" stroke="#000" stroke-width="0.8"/>`;
+        o += `<line x1="${(bx + 1.5).toFixed(1)}" y1="${hX + hYp}" x2="${(bx + 1.5).toFixed(1)}" y2="${H}" stroke="#000" stroke-width="0.8"/>`;
+      } else {
+        slot++;
+      }
+    }
+    pts.forEach(p => { o += miniMathSVG(p.text, p.x, p.y, 10); });
+    for (let k = 0; k < arrows.length; k++) {
+      const a = arrows[k];
+      if (a !== "↗" && a !== "↘") continue;
+      const p1 = pts[k], p2 = pts[k + 1];
+      if (!p1 || !p2) continue;
+      const dx = p2.x - p1.x, dy = p2.y - p1.y, L = Math.hypot(dx, dy) || 1;
+      const ux = dx / L, uy = dy / L;
+      const x1 = p1.x + ux * 15, y1 = p1.y + uy * 12;
+      const x2 = p2.x - ux * 15, y2 = p2.y - uy * 12;
+      const ah = 5.5, ang = Math.atan2(y2 - y1, x2 - x1);
+      o += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="#000" stroke-width="0.9"/>`;
+      o += `<path d="M${(x2 - ah * Math.cos(ang - .42)).toFixed(2)} ${(y2 - ah * Math.sin(ang - .42)).toFixed(2)} L${x2.toFixed(2)} ${y2.toFixed(2)} L${(x2 - ah * Math.cos(ang + .42)).toFixed(2)} ${(y2 - ah * Math.sin(ang + .42)).toFixed(2)}" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+  }
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}pt" height="${H}pt" viewBox="0 0 ${W} ${H}" font-family="Times New Roman, Times, serif" fill="#000">${o}</svg>`, W, H };
+}
+
+/* 2. Đồ thị hàm số [ĐỒ THỊ HÀM: y = ... | x: (-3; 3) | y: (-2; 4) | tcđ: 1 | tcn: 2 | điểm: (0; 1) | tô: (-1; 1)] */
+function compileExpr(expr) {
+  let e = String(expr || "").replace(/^y\s*=\s*/i, "").replace(/^f\(x\)\s*=\s*/i, "").trim();
+  e = e.replace(/−|–/g, "-").replace(/,/g, ".").replace(/\^/g, "**");
+  e = e.replace(/(\d)([x(])/g, "$1*$2").replace(/(\))(\d|x|\()/g, "$1*$2").replace(/(x)(\()/g, "$1*$2");
+  e = e.replace(/\b(sin|cos|tan|abs|sqrt|exp|log|ln|pi|e)\b/gi, m => {
+    const k = m.toLowerCase();
+    if (k === "ln") return "Math.log";
+    if (k === "log") return "Math.log10";
+    if (k === "pi") return "Math.PI";
+    if (k === "e") return "Math.E";
+    return "Math." + k;
+  });
+  try { return new Function("x", `"use strict"; return (${e});`); } catch { return null; }
+}
+
+function parsePts(t) {
+  const pts = [];
+  t.replace(/\(\s*([-−–]?[\d.,]+)\s*;\s*([-−–]?[\d.,]+)\s*\)/g, (m, a, b) => { pts.push([numVN(a), numVN(b)]); });
+  return pts;
+}
+
+function funcPlotSVG(text) {
+  const segs = text.split("|").map(x => x.trim()).filter(Boolean);
+  const fns = [], tcd = [], tcn = [], tcx = [], pts = [], shades = [];
+  let xr = [-3, 3], yr = [-3, 4], label = "";
+  for (const g of segs) {
+    let m;
+    if (m = g.match(/^x\s*:\s*(.*)$/i)) { const p = parsePts(m[1]); if (p.length) xr = p[0]; }
+    else if (m = g.match(/^y\s*:\s*(.*)$/i)) { const p = parsePts(m[1]); if (p.length) yr = p[0]; }
+    else if (m = g.match(/^tcđ\s*:\s*(.*)$/i)) { m[1].split(/[;,]/).forEach(v => { const n = numVN(v); if (Number.isFinite(n)) tcd.push(n); }); }
+    else if (m = g.match(/^tcn\s*:\s*(.*)$/i)) { m[1].split(/[;,]/).forEach(v => { const n = numVN(v); if (Number.isFinite(n)) tcn.push(n); }); }
+    else if (m = g.match(/^tcx\s*:\s*(.*)$/i)) { const fn = compileExpr(m[1]); if (fn) tcx.push(fn); }
+    else if (m = g.match(/^điểm\s*:\s*(.*)$/i)) { pts.push(...parsePts(m[1])); }
+    else if (m = g.match(/^tô\s*:\s*(.*)$/i)) { shades.push(...parsePts(m[1])); }
+    else if (m = g.match(/^nhãn\s*:\s*(.*)$/i)) { label = m[1].trim(); }
+    else { const fn = compileExpr(g); if (fn) fns.push(fn); }
+  }
+  if (!fns.length) return null;
+  const W = 225, H = 190, pad = 22;
+  const [xmin, xmax] = xr[0] < xr[1] ? xr : [xr[1], xr[0]];
+  const [ymin, ymax] = yr[0] < yr[1] ? yr : [yr[1], yr[0]];
+  const X = x => pad + (x - xmin) / (xmax - xmin) * (W - pad * 2);
+  const Y = y => H - pad - (y - ymin) / (ymax - ymin) * (H - pad * 2);
+  const clipId = "cp" + Math.random().toString(36).slice(2, 8);
+  const hatchId = "ht" + Math.random().toString(36).slice(2, 8);
+  let o = `<defs><clipPath id="${clipId}"><rect x="${pad}" y="${pad}" width="${W - pad * 2}" height="${H - pad * 2}"/></clipPath>`
+    + `<pattern id="${hatchId}" width="5" height="5" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="5" stroke="#555" stroke-width="0.7"/></pattern></defs>`;
+
+  // Tô sọc miền diện tích tích phân
+  if (shades.length && fns[0]) {
+    let sh = "";
+    for (const [a, b] of shades) {
+      const steps = 100, ptsA = [];
+      for (let k = 0; k <= steps; k++) {
+        const xv = a + (b - a) * k / steps, yv = fns[0](xv);
+        if (Number.isFinite(yv)) ptsA.push([X(xv), Y(yv)]);
+      }
+      if (ptsA.length > 2) {
+        const y0 = Y(0);
+        const d = `M${X(a).toFixed(2)} ${y0.toFixed(2)} ` + ptsA.map(p => `L${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(" ") + ` L${X(b).toFixed(2)} ${y0.toFixed(2)} Z`;
+        sh += `<path d="${d}" fill="url(#${hatchId})" stroke="none"/>`;
+        sh += `<line x1="${X(a).toFixed(2)}" y1="${y0.toFixed(2)}" x2="${X(a).toFixed(2)}" y2="${Y(fns[0](a)).toFixed(2)}" stroke="#000" stroke-width="0.75" stroke-dasharray="3 2"/>`;
+        sh += `<line x1="${X(b).toFixed(2)}" y1="${y0.toFixed(2)}" x2="${X(b).toFixed(2)}" y2="${Y(fns[0](b)).toFixed(2)}" stroke="#000" stroke-width="0.75" stroke-dasharray="3 2"/>`;
+      }
+    }
+    o += `<g clip-path="url(#${clipId})">${sh}</g>`;
+  }
+
+  // Trục tọa độ Ox, Oy
+  const oxY = Math.min(H - pad, Math.max(pad, Y(0)));
+  const oyX = Math.min(W - pad, Math.max(pad, X(0)));
+  o += `<line x1="${pad - 6}" y1="${oxY.toFixed(2)}" x2="${W - pad + 10}" y2="${oxY.toFixed(2)}" stroke="#000" stroke-width="0.85"/>`;
+  o += `<path d="M${(W - pad + 5).toFixed(2)} ${(oxY - 2.6).toFixed(2)} L${(W - pad + 11).toFixed(2)} ${oxY.toFixed(2)} L${(W - pad + 5).toFixed(2)} ${(oxY + 2.6).toFixed(2)}" fill="none" stroke="#000" stroke-width="0.85"/>`;
+  o += `<line x1="${oyX.toFixed(2)}" y1="${H - pad + 6}" x2="${oyX.toFixed(2)}" y2="${pad - 10}" stroke="#000" stroke-width="0.85"/>`;
+  o += `<path d="M${(oyX - 2.6).toFixed(2)} ${(pad - 5).toFixed(2)} L${oyX.toFixed(2)} ${(pad - 11).toFixed(2)} L${(oyX + 2.6).toFixed(2)} ${(pad - 5).toFixed(2)}" fill="none" stroke="#000" stroke-width="0.85"/>`;
+  o += `<text x="${(W - pad + 12).toFixed(1)}" y="${(oxY + 3).toFixed(1)}" font-size="10.5" font-style="italic">x</text>`;
+  o += `<text x="${(oyX - 10).toFixed(1)}" y="${(pad - 6).toFixed(1)}" font-size="10.5" font-style="italic">y</text>`;
+  if (xmin < 0 && xmax > 0 && ymin < 0 && ymax > 0) o += `<text x="${(oyX - 9).toFixed(1)}" y="${(oxY + 11).toFixed(1)}" font-size="9.5" font-style="italic">O</text>`;
+
+  // Tiệm cận nét đứt
+  let asym = "";
+  tcd.forEach(xv => {
+    const px = X(xv);
+    asym += `<line x1="${px.toFixed(2)}" y1="${pad}" x2="${px.toFixed(2)}" y2="${H - pad}" stroke="#000" stroke-width="0.7" stroke-dasharray="3.5 2.5"/>`;
+    if (Math.abs(xv) > 1e-6) o += `<text x="${(px + 2).toFixed(1)}" y="${(oxY + 11).toFixed(1)}" font-size="9">${fmtVN(xv)}</text>`;
+  });
+  tcn.forEach(yv => {
+    const py = Y(yv);
+    asym += `<line x1="${pad}" y1="${py.toFixed(2)}" x2="${W - pad}" y2="${py.toFixed(2)}" stroke="#000" stroke-width="0.7" stroke-dasharray="3.5 2.5"/>`;
+    if (Math.abs(yv) > 1e-6) o += `<text x="${(oyX - 4).toFixed(1)}" y="${(py - 3).toFixed(1)}" font-size="9" text-anchor="end">${fmtVN(yv)}</text>`;
+  });
+  tcx.forEach(fn => {
+    const y1 = fn(xmin), y2 = fn(xmax);
+    if (Number.isFinite(y1) && Number.isFinite(y2)) asym += `<line x1="${X(xmin).toFixed(2)}" y1="${Y(y1).toFixed(2)}" x2="${X(xmax).toFixed(2)}" y2="${Y(y2).toFixed(2)}" stroke="#000" stroke-width="0.7" stroke-dasharray="3.5 2.5"/>`;
+  });
+
+  // Vẽ đường cong hàm số (tự ngắt tại tiệm cận đứng / nhảy vô cực)
+  let curves = "";
+  const N = 360, ySpan = ymax - ymin;
+  fns.forEach((fn, fi) => {
+    let seg = [];
+    const flushSeg = () => {
+      if (seg.length > 1) curves += `<polyline points="${seg.map(p => p[0].toFixed(2) + "," + p[1].toFixed(2)).join(" ")}" fill="none" stroke="#000" stroke-width="${fi ? 1.0 : 1.35}"${fi ? ' stroke-dasharray="4 2.5"' : ""}/>`;
+      seg = [];
+    };
+    let prevY = null;
+    for (let k = 0; k <= N; k++) {
+      const xv = xmin + (xmax - xmin) * k / N;
+      let yv; try { yv = fn(xv); } catch { yv = NaN; }
+      if (!Number.isFinite(yv) || Math.abs(yv) > Math.max(Math.abs(ymin), Math.abs(ymax)) * 8 + 40) { flushSeg(); prevY = null; continue; }
+      if (prevY !== null && Math.abs(yv - prevY) > ySpan * 1.6) flushSeg();
+      seg.push([X(xv), Y(yv)]);
+      prevY = yv;
+    }
+    flushSeg();
+  });
+  o += `<g clip-path="url(#${clipId})">${asym}${curves}</g>`;
+
+  // Điểm đặc biệt + đường gióng nét đứt
+  pts.forEach(([xv, yv]) => {
+    const px = X(xv), py = Y(yv);
+    if (Math.abs(xv) > 1e-6 && Math.abs(yv) > 1e-6) {
+      o += `<line x1="${px.toFixed(2)}" y1="${oxY.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="#000" stroke-width="0.65" stroke-dasharray="2.5 2"/>`;
+      o += `<line x1="${oyX.toFixed(2)}" y1="${py.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="#000" stroke-width="0.65" stroke-dasharray="2.5 2"/>`;
+    }
+    o += `<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="2.1" fill="#000"/>`;
+    if (Math.abs(xv) > 1e-6) o += `<text x="${px.toFixed(1)}" y="${(oxY + (yv >= 0 ? 11 : -4)).toFixed(1)}" font-size="9" text-anchor="middle">${fmtVN(xv)}</text>`;
+    if (Math.abs(yv) > 1e-6) o += `<text x="${(oyX + (xv >= 0 ? -4 : 4)).toFixed(1)}" y="${(py + 3).toFixed(1)}" font-size="9" text-anchor="${xv >= 0 ? "end" : "start"}">${fmtVN(yv)}</text>`;
+  });
+  if (label) o += `<text x="${(W / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" font-size="9.5" text-anchor="middle">${esc(label)}</text>`;
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}pt" height="${H}pt" viewBox="0 0 ${W} ${H}" font-family="Times New Roman, Times, serif" fill="#000">${o}</svg>`, W, H };
+}
+
+/* 3. Biểu đồ thống kê / số liệu [BIỂU ĐỒ: ...] hoặc [ĐỒ THỊ: ...] */
+function niceTicks(a, b, n) {
+  const span = b - a || 1, raw = span / (n || 5), mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  const st = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag, out = [];
+  for (let v = Math.ceil(a / st - 1e-9) * st; v <= b + 1e-9; v += st) out.push(+v.toFixed(10));
+  return { ticks: out, step: st };
+}
+function statPlotSVG(text) {
+  const segs = text.split("|").map(x => x.trim()).filter(Boolean);
+  let xl = "", yl = "", kindAll = "cột", series = [];
+  segs.forEach(g => {
+    let m;
+    if (m = g.match(/^x\s*:\s*(.*)$/i)) xl = m[1];
+    else if (m = g.match(/^y\s*:\s*(.*)$/i)) yl = m[1];
+    else if (m = g.match(/^kiểu\s*:\s*(.*)$/i)) kindAll = m[1].trim().toLowerCase();
+    else { const pts = parsePts(g); if (pts.length) { const nm = (g.match(/^([^(]+?)\s*:/) || [])[1]; series.push({name: nm || "", pts}); } }
+  });
+  if (!series.length) return null;
+  const all = series.flatMap(s => s.pts);
+  const W = 290, H = 180, ml = 44, mr = 14, mt = 14, mb = 36, pw = W - ml - mr, ph = H - mt - mb;
+  let xmin = Math.min(...all.map(p => p[0])), xmax = Math.max(...all.map(p => p[0]));
+  let ymin = Math.min(0, ...all.map(p => p[1])), ymax = Math.max(...all.map(p => p[1]));
+  if (kindAll === "cột") { const step = all.length > 1 ? Math.abs(all[1][0] - all[0][0]) || 1 : 1; xmin -= step * .6; xmax += step * .6; }
+  const yt = niceTicks(ymin, ymax, 5); ymax = yt.ticks[yt.ticks.length - 1] < ymax ? ymax + yt.step : yt.ticks[yt.ticks.length - 1];
+  const X = v => ml + (v - xmin) / (xmax - xmin || 1) * pw, Y = v => mt + ph - (v - ymin) / (ymax - ymin || 1) * ph;
+  let o = `<g stroke="#000" stroke-width="0.8" fill="none"><line x1="${ml}" y1="${mt + ph}" x2="${ml + pw}" y2="${mt + ph}"/><line x1="${ml}" y1="${mt}" x2="${ml}" y2="${mt + ph}"/></g>`;
+  yt.ticks.forEach(v => { o += `<line x1="${ml - 3}" y1="${Y(v).toFixed(2)}" x2="${ml}" y2="${Y(v).toFixed(2)}" stroke="#000" stroke-width="0.7"/><text x="${ml - 5}" y="${(Y(v) + 3).toFixed(2)}" font-size="9" text-anchor="end">${fmtVN(v)}</text>`; });
+  series.forEach((s, si) => {
+    if (kindAll === "cột") {
+      const bw = Math.max(8, Math.min(28, pw / (s.pts.length * series.length + 1) * .72));
+      s.pts.forEach(p => {
+        const x = X(p[0]) + (si - (series.length - 1) / 2) * bw;
+        o += `<rect x="${(x - bw / 2).toFixed(2)}" y="${Y(p[1]).toFixed(2)}" width="${bw.toFixed(2)}" height="${(Y(0) - Y(p[1])).toFixed(2)}" fill="${si ? "#e5e5e5" : "#d4d4d4"}" stroke="#000" stroke-width="0.75"/>`;
+        o += `<text x="${x.toFixed(2)}" y="${(Y(p[1]) - 3).toFixed(2)}" font-size="8.5" text-anchor="middle">${fmtVN(p[1])}</text>`;
+        if (si === 0) o += `<text x="${X(p[0]).toFixed(2)}" y="${(mt + ph + 12).toFixed(2)}" font-size="9" text-anchor="middle">${fmtVN(p[0])}</text>`;
+      });
+    } else {
+      o += `<polyline points="${s.pts.map(p => X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2)).join(" ")}" fill="none" stroke="#000" stroke-width="1.1"/>`;
+      s.pts.forEach(p => { o += `<circle cx="${X(p[0]).toFixed(2)}" cy="${Y(p[1]).toFixed(2)}" r="2.2" fill="#000"/>`; });
+    }
+  });
+  if (xl) o += `<text x="${(ml + pw / 2).toFixed(1)}" y="${H - 5}" font-size="10" text-anchor="middle">${esc(xl)}</text>`;
+  if (yl) o += `<g transform="rotate(-90 11 ${(mt + ph / 2).toFixed(1)})"><text x="11" y="${(mt + ph / 2 + 3).toFixed(1)}" font-size="10" text-anchor="middle">${esc(yl)}</text></g>`;
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}pt" height="${H}pt" viewBox="0 0 ${W} ${H}" font-family="Times New Roman, Times, serif" fill="#000">${o}</svg>`, W, H };
+}
+
+const figCache = {}, figStore = {};
+function figureOf(b) {
+  if (figStore[b.key]) return figStore[b.key];
+  if (b.kind === "hinh") return null;
+  const k = b.kind + "|" + b.text;
+  if (figCache[k] === undefined) {
+    if (b.kind === "bbt") figCache[k] = bbtSVG(b.text);
+    else if (b.kind === "func") figCache[k] = funcPlotSVG(b.text);
+    else if (b.kind === "plot") figCache[k] = statPlotSVG(b.text);
+    else figCache[k] = null;
+  }
+  return figCache[k];
+}
+
+/* ================= ĐỌC CẤU TRÚC ĐỀ ================= */
+function parse(src) {
+  const figSeen = Object.create(null);
+  const figure = (kind, text, scope = "") => {
+    const base = scope + kind + ":" + text;
+    figSeen[base] = (figSeen[base] || 0) + 1;
+    return { type: "fig", kind, text, key: base + "#" + figSeen[base] };
+  };
+  const figureKinds = {"BBT":"bbt", "ĐỒ THỊ HÀM":"func", "BIỂU ĐỒ":"plot", "ĐỒ THỊ":"plot", "HÌNH":"hinh"};
+  const answerItem = line => {
+    const m = line.match(/\s*\[(BBT|ĐỒ THỊ HÀM|BIỂU ĐỒ|ĐỒ THỊ|HÌNH)\s*:\s*(.*)\]$/i);
+    return m ? { text: line.slice(0, m.index).trim(), figure: figure(figureKinds[m[1].toUpperCase()], m[2].trim(), "answer:") } : { text: line };
+  };
+  const splitAnswers = line => {
+    const parts = []; let depth = 0, start = 0;
+    for (const token of line.matchAll(/\[|\]|\s+(?=[B-D][.)](?:\s|$))/g)) {
+      if (token[0] === "[") depth++;
+      else if (token[0] === "]") depth = Math.max(0, depth - 1);
+      else if (depth === 0) { parts.push(line.slice(start, token.index)); start = token.index + token[0].length; }
+    }
+    parts.push(line.slice(start));
+    return parts.map(t => answerItem(t.replace(/^[A-D][.)](?:\s+|$)/, "")));
+  };
+  const lines = src.replace(/\r/g, "").split("\n"), blocks = [];
+  let inQ = false, essay = false, table = null, afterTable = false;
+  const push = b => { if (afterTable) { b.after = true; afterTable = false; } blocks.push(b); };
+  for (let raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith("|")) {
+      if (/^\|[\s:\-|]+\|$/.test(line)) continue;
+      const cells = line.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      if (!table) { table = { type: "table", rows: [] }; blocks.push(table); }
+      table.rows.push(cells); continue;
+    }
+    if (table) { table = null; afterTable = true; }
+    if (!line || line === "---") continue;
+    let m;
+    if (m = line.match(/^PHẦN\s+[IVX\d]+\b.*$/i)) { inQ = false; push({ type: "sec", text: line }); continue; }
+    if (m = line.match(/^HD:\s*(.*)$/)) { push({ type: "guide", text: m[1] }); continue; }
+    if (m = line.match(/^Câu\s+(\d+)\s*(\([^)]*điểm\))?\s*[:.]\s*(\([^)]*điểm\))?\s*(.*)$/)) {
+      inQ = true; essay = !!(m[2] || m[3]); push({ type: "q", n: m[1], pts: m[2] || m[3] || "", text: m[4] }); continue;
+    }
+    if (inQ && /^A[.)](?:\s|$)/.test(line)) { push({ type: "ans", items: splitAnswers(line) }); continue; }
+    const last = blocks[blocks.length - 1];
+    if (inQ && last?.type === "ans" && /^[B-D][.)](?:\s|$)/.test(line)) { last.items.push(...splitAnswers(line)); continue; }
+    if (m = line.match(/^PT:\s*(.*)$/)) {
+      const txt = m[1].trim();
+      push({ type: "eq", text: txt.startsWith("$") ? txt : "$" + txt + "$" }); continue;
+    }
+    if (m = line.match(/^\[(BBT|ĐỒ THỊ HÀM|BIỂU ĐỒ|ĐỒ THỊ|HÌNH)\s*:?\s*(.*)\]$/i)) {
+      const kind = figureKinds[m[1].toUpperCase()], text = m[2].trim();
+      const empty = last?.type === "ans" && last.items.find(t => !t.text && !t.figure);
+      if (empty) empty.figure = figure(kind, text, "answer:");
+      else push(figure(kind, text));
+      continue;
+    }
+    if (inQ && (m = line.match(/^([a-e]\))\s+(.*)$/))) { push({ type: "lab", label: m[1], text: m[2] }); continue; }
+    if (inQ && (m = line.match(/^(\d+(?:\.\d+)*\.)\s+(.*)$/))) { push({ type: "lab", label: m[1], text: m[2] }); continue; }
+    push({ type: inQ ? "child" : "body", text: line });
+  }
+  return blocks;
+}
+
+/* ================= ĐO ĐỘ RỘNG ĐÁP ÁN & XEM TRƯỚC ================= */
+const CM = pt => pt / 72 * 2.54;
+function piecesW(pcs) { let w = 0; for (const p of pcs) w += p.k === "f" ? vfSVG(p.doc).W : textW(p.s, 12, p.i, p.b); return w; }
+function answerFigure(item) {
+  if (!item.figure) return null;
+  const f = figureOf(item.figure); if (!f) return null;
+  const scale = Math.min(1, 210 / f.W);
+  return { ...f, W: f.W * scale, H: f.H * scale };
+}
+function ansLayout(items) {
+  if (items.length !== 4) return 1;
+  const ws = items.map(item => {
+    const base = textW("A. ", 12, false, true) + piecesW(inline(item.text));
+    if (!item.figure) return CM(base);
+    const f = answerFigure(item);
+    return CM(base + 6 + (f ? f.W : 60));
+  });
+  if (ws[0] <= 4.0 && ws[1] <= 3.75 && ws[2] <= 3.75 && ws[3] <= 4.4) return 4;
+  if (ws[0] <= 7.95 && ws[2] <= 7.95 && ws[1] <= 8.4 && ws[3] <= 8.4) return 2;
+  return 1;
+}
+function htmlPieces(pcs) {
+  return pcs.map(p => {
+    if (p.k === "f") { const r = vfSVG(p.doc); return r.svg.replace("<svg ", `<svg style="vertical-align:-${r.descent.toFixed(2)}pt" `); }
+    let t = esc(p.s); if (p.b) t = `<b>${t}</b>`; if (p.i) t = `<i>${t}</i>`; if (p.unclear) t = `<span class="unclear">${t}</span>`; return t;
+  }).join("");
+}
+
+let qCount = 0, fCount = 0, figCount = 0, unclear = 0;
+function render() {
+  const blocks = parse(src.value); let html = ""; qCount = 0; fCount = 0; figCount = 0;
+  unclear = (src.value.match(/\[KHÔNG ĐỌC RÕ\]/g) || []).length;
+  const H = t => { const pcs = inline(t); fCount += pcs.filter(p => p.k === "f").length; return htmlPieces(pcs); };
+  for (const b of blocks) {
+    const ac = b.after ? " after-table" : "";
+    switch (b.type) {
+      case "sec": html += `<p class="sec anim${ac}"><span>${esc(b.text)}</span></p>`; break;
+      case "guide": html += `<p class="guide anim${ac}">${H(b.text)}</p>`; break;
+      case "body": html += `<p class="anim${ac}">${H(b.text)}</p>`; break;
+      case "q": qCount++; html += `<div class="q-first anim${ac}"><span class="q-label">Câu ${b.n}:</span><p>${b.pts ? `<b>${esc(b.pts)}</b> ` : ""}${H(b.text)}</p></div>`; break;
+      case "child": html += `<p class="ind anim${ac}">${H(b.text)}</p>`; break;
+      case "lab": html += `<p class="ind anim${ac}"><span class="lb">${esc(b.label)}</span> ${H(b.text)}</p>`; break;
+      case "eq": html += `<p class="eq anim${ac}">${H(b.text)}</p>`; break;
+      case "fig": {
+        figCount++; const f = figureOf(b), kd = esc(b.key);
+        if (f) html += `<p class="fig figok anim${ac}" data-key="${kd}" title="Bấm để thay bằng ảnh cắt từ đề">${f.png ? `<img src="${f.png}" style="width:${CM(f.W).toFixed(2)}cm">` : f.svg}</p>`;
+        else {
+          const lbl = {bbt:"Bảng biến thiên – kiểm tra cú pháp", func:"Đồ thị hàm – kiểm tra biểu thức", plot:"Biểu đồ – kiểm tra số liệu", hinh:"Hình"}[b.kind] || "Hình";
+          html += `<p class="fig anim${ac}" data-key="${kd}" title="Bấm để cắt hình từ ảnh đề"><span class="figbox">${lbl}${b.text ? ": " + esc(b.text) : ""}<em>Bấm để cắt hình từ ảnh đề</em></span></p>`;
+        }
+        break;
+      }
+      case "ans": {
+        const L = ansLayout(b.items), c = "ABCD";
+        const cell = (item, k) => {
+          const label = `<span class="al">${c[k]}.</span>`;
+          if (!item.figure) return `<span>${label} ${H(item.text)}</span>`;
+          const f = answerFigure(item); figCount++;
+          const pic = f ? (f.png ? `<img src="${f.png}" style="width:${f.W}pt">` : f.svg.replace("<svg ", `<svg style="width:${f.W}pt;height:${f.H}pt" `)) : `<span class="figbox">Cắt hình</span>`;
+          return `<span>${label}${item.text ? " " + H(item.text) + " " : "&nbsp;"}<span class="ans-figure" data-key="${esc(item.figure.key)}">${pic}</span></span>`;
+        };
+        if (L === 4) html += `<div class="ans4 anim${ac}">${b.items.map(cell).join("")}</div>`;
+        else if (L === 2) html += `<div class="ans2 anim${ac}">${cell(b.items[0], 0)}${cell(b.items[1], 1)}</div><div class="ans2 anim">${cell(b.items[2], 2)}${cell(b.items[3], 3)}</div>`;
+        else html += b.items.map((t, k) => `<p class="ans1 anim">${cell(t, k)}</p>`).join("");
+        break;
+      }
+      case "table": {
+        const cols = Math.max(...b.rows.map(r => r.length));
+        html += `<table class="anim" style="width:16.75cm;table-layout:fixed">` + b.rows.map((r, ri) => "<tr>" + Array.from({length: cols}, (_, ci) => ri ? `<td>${H(r[ci] || "")}</td>` : `<th>${H(r[ci] || "")}</th>`).join("") + "</tr>").join("") + `</table>`;
+        break;
+      }
+    }
+  }
+  page.innerHTML = html || `<p style="color:#b07d95;font-family:var(--ui);text-align:center;margin-top:3cm">Dán nội dung đề Toán vào ô bên trái, bản xem trước hiện ngay ở đây.</p>`;
+  chips.innerHTML = `<span class="chip">Câu <b>${qCount}</b></span><span class="chip">Công thức OLE <b>${fCount}</b></span><span class="chip">Hình <b>${figCount}</b></span>`
+    + (unclear ? `<span class="chip warn">Chỗ không đọc rõ <b>${unclear}</b></span>` : "");
+}
+
+/* ================= TẠO FILE WORD (.docx) · 100% OLE VIETFORMULA V2 ================= */
+const TW = cm => Math.round(cm * 567);
+const xe = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const RPR_DEF = `<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="vi-VN"/>`;
+const NOKEEP = `<w:keepNext w:val="0"/><w:keepLines w:val="0"/><w:pageBreakBefore w:val="0"/><w:widowControl w:val="0"/>`;
+function stylesXML() {
+  const ps = (id, name, ppr, rpr = "") => `<w:style w:type="paragraph" w:customStyle="1" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr>${NOKEEP}${ppr}</w:pPr>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ""}</w:style>`;
+  const ind = `<w:ind w:left="${TW(1.75)}" w:firstLine="0"/>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:docDefaults><w:rPrDefault><w:rPr>${RPR_DEF}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>${NOKEEP}<w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr>${NOKEEP}<w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr><w:rPr>${RPR_DEF}</w:rPr></w:style>
+${ps("BODY","BODY","")}
+${ps("SECTION_TITLE","SECTION_TITLE","<w:jc w:val=\"left\"/>","<w:b/><w:color w:val=\"FF0000\"/>")}
+${ps("SECTION_GUIDE","SECTION_GUIDE","","<w:b/><w:color w:val=\"002060\"/>")}
+${ps("QUESTION_FIRST","QUESTION_FIRST",`<w:tabs><w:tab w:val="left" w:pos="${TW(1.75)}"/></w:tabs><w:ind w:left="${TW(1.75)}" w:hanging="${TW(1.75)}"/>`)}
+${ps("QUESTION_CHILD","QUESTION_CHILD",ind)}
+${ps("ESSAY_MAIN","ESSAY_MAIN",`<w:tabs><w:tab w:val="left" w:pos="${TW(1.75)}"/></w:tabs><w:ind w:left="${TW(1.75)}" w:hanging="${TW(1.75)}"/>`)}
+${ps("ESSAY_ITEM","ESSAY_ITEM",ind)}
+${ps("ANSWER_4","ANSWER_4",`<w:tabs><w:tab w:val="left" w:pos="${TW(6)}"/><w:tab w:val="left" w:pos="${TW(10)}"/><w:tab w:val="left" w:pos="${TW(14)}"/></w:tabs>${ind}<w:jc w:val="left"/>`)}
+${ps("ANSWER_2","ANSWER_2",`<w:tabs><w:tab w:val="left" w:pos="${TW(10)}"/></w:tabs>${ind}<w:jc w:val="left"/>`)}
+${ps("ANSWER_1","ANSWER_1",`${ind}<w:jc w:val="left"/>`)}
+${ps("EQUATION_LINE","EQUATION_LINE",`${ind}<w:jc w:val="center"/>`)}
+${ps("FIGURE_CODE","FIGURE_CODE",`${ind}<w:spacing w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>`)}
+${ps("TABLE_CELL","TABLE_CELL",`<w:spacing w:line="276" w:lineRule="auto"/><w:ind w:left="0" w:firstLine="0"/><w:jc w:val="center"/>`)}
+${ps("TABLE_HEADER","TABLE_HEADER",`<w:spacing w:line="276" w:lineRule="auto"/><w:ind w:left="0" w:firstLine="0"/><w:jc w:val="center"/>`,"<w:b/>")}
+</w:styles>`;
+}
+async function svgToPng(svg, W, H, scale) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = Math.ceil(W * scale); c.height = Math.ceil(H * scale);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? res(b) : rej(new Error("png")), "image/png");
+    };
+    img.onerror = () => rej(new Error("svg"));
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+}
+function hex2u8(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+function cfbWrite(rootClsidHex, streams) {
+  const SS = 512, MS = 64, CUT = 4096, FREE = 0xFFFFFFFF, EOC = 0xFFFFFFFE, FATSEC = 0xFFFFFFFD;
+  const small = streams.filter(s => s.data.length < CUT), big = streams.filter(s => s.data.length >= CUT);
+  let miniLen = 0; small.forEach(s => { s.mstart = miniLen / MS; miniLen += Math.ceil(s.data.length / MS) * MS; });
+  const nMini = miniLen / MS, miniFat = new Array(nMini).fill(FREE);
+  small.forEach(s => { const n = Math.ceil(s.data.length / MS); if (!s.data.length) { s.mstart = EOC; return; } for (let i = 0; i < n; i++) miniFat[s.mstart + i] = i < n - 1 ? s.mstart + i + 1 : EOC; });
+  const nDir = Math.ceil((streams.length + 1) / 4), nMiniFatSec = Math.ceil(nMini * 4 / SS), nMiniData = Math.ceil(miniLen / SS);
+  const bigSecs = big.map(s => Math.ceil(s.data.length / SS));
+  let nData = nDir + nMiniFatSec + nMiniData + bigSecs.reduce((a, b) => a + b, 0), nFat = 1;
+  while (Math.ceil((nData + nFat) / 128) > nFat) nFat++;
+  const total = nFat + nData, fat = new Array(nFat * 128).fill(FREE);
+  let p = 0; for (let i = 0; i < nFat; i++) fat[p++] = FATSEC;
+  const chain = n => { const st = p; for (let i = 0; i < n; i++) { fat[p] = i < n - 1 ? p + 1 : EOC; p++; } return n ? st : EOC; };
+  const dirStart = chain(nDir), miniFatStart = chain(nMiniFatSec), miniDataStart = chain(nMiniData);
+  big.forEach((s, i) => { s.start = chain(bigSecs[i]); });
+  const buf = new Uint8Array(SS * (1 + total)), dv = new DataView(buf.buffer);
+  [0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1].forEach((b, i) => buf[i] = b);
+  dv.setUint16(24,0x3E,true); dv.setUint16(26,3,true); dv.setUint16(28,0xFFFE,true); dv.setUint16(30,9,true); dv.setUint16(32,6,true);
+  dv.setUint32(44,nFat,true); dv.setUint32(48,dirStart,true); dv.setUint32(56,CUT,true);
+  dv.setUint32(60,nMiniFatSec?miniFatStart:EOC,true); dv.setUint32(64,nMiniFatSec,true); dv.setUint32(68,EOC,true); dv.setUint32(72,0,true);
+  for (let i = 0; i < 109; i++) dv.setUint32(76 + i * 4, i < nFat ? i : FREE, true);
+  const sec = i => SS * (1 + i);
+  fat.forEach((v, i) => dv.setUint32(sec(0) + i * 4, v, true));
+  for (let i = 0; i < nMiniFatSec * 128; i++) dv.setUint32(sec(miniFatStart) + i * 4, i < nMini ? miniFat[i] : FREE, true);
+  small.forEach(s => { if (s.data.length) buf.set(s.data, sec(miniDataStart) + s.mstart * MS); });
+  big.forEach(s => buf.set(s.data, sec(s.start)));
+  const cmp = (a, b) => a.name.length - b.name.length || (a.name.toUpperCase() < b.name.toUpperCase() ? -1 : a.name.toUpperCase() > b.name.toUpperCase() ? 1 : 0);
+  const ents = streams.map((s, i) => ({name: s.name, s, id: i + 1})).sort(cmp);
+  const bh = Math.floor(Math.log2(ents.length + 1));
+  const build = (lo, hi, d) => { if (lo > hi) return null; const m = (lo + hi + 1) >> 1, e = ents[m]; e.red = d > bh; e.L = build(lo, m - 1, d + 1); e.R = build(m + 1, hi, d + 1); return e; };
+  const top = build(0, ents.length - 1, 1), DIR = sec(dirStart);
+  for (let i = 0; i < nDir * 4; i++) { const o = DIR + i * 128; dv.setUint32(o + 68, FREE, true); dv.setUint32(o + 72, FREE, true); dv.setUint32(o + 76, FREE, true); }
+  const writeEnt = (idx, name, type, color, L, R, C, start, size, clsid) => {
+    const o = DIR + idx * 128;
+    for (let i = 0; i < name.length; i++) dv.setUint16(o + i * 2, name.charCodeAt(i), true);
+    dv.setUint16(o + 64, (name.length + 1) * 2, true); buf[o + 66] = type; buf[o + 67] = color;
+    dv.setUint32(o + 68, L, true); dv.setUint32(o + 72, R, true); dv.setUint32(o + 76, C, true);
+    if (clsid) { const h = clsid.replace(/-/g, ""), b = [...h.match(/../g)].map(x => parseInt(x, 16)); const le = [b[3],b[2],b[1],b[0],b[5],b[4],b[7],b[6],...b.slice(8)]; le.forEach((v, i) => buf[o + 80 + i] = v); }
+    dv.setUint32(o + 116, start, true); dv.setUint32(o + 120, size, true);
+  };
+  writeEnt(0, "Root Entry", 5, 1, FREE, FREE, top ? top.id : FREE, nMiniData ? miniDataStart : EOC, miniLen, rootClsidHex);
+  ents.forEach(e => writeEnt(e.id, e.name, 2, e.red ? 0 : 1, e.L ? e.L.id : FREE, e.R ? e.R.id : FREE, FREE, e.s.data.length < CUT ? (e.s.data.length ? e.s.mstart : EOC) : e.s.start, e.s.data.length, null));
+  return buf;
+}
+function vfOleBin(doc, L) {
+  const enc = new TextEncoder();
+  return cfbWrite("5F2536B4-EA97-435A-B06C-3AC9CA428C7E", [
+    { name: "\u0001Ole", data: hex2u8("0100000200000000000000000000000000000000") },
+    { name: "\u0003ObjInfo", data: hex2u8("000003000d00") },
+    { name: "Formula.json", data: enc.encode(JSON.stringify(doc)) },
+    { name: "Layout.json", data: enc.encode(JSON.stringify({ baselineDip: +L.base.toFixed(4), widthDip: +L.w.toFixed(4), heightDip: +L.h.toFixed(4), renderer: "DirectWrite-outline-1" })) }
+  ]);
+}
+
+async function buildDocx() {
+  const blocks = parse(src.value); const media = [], oles = []; let rid = 10, pid = 1, shapeDefined = false;
+  const runT = (p, extra = "") => {
+    let r = ""; if (p.b) r += "<w:b/>"; if (p.i) r += "<w:i/>"; if (p.unclear) r += `<w:highlight w:val="yellow"/>`; r += extra;
+    return `<w:r>${r ? `<w:rPr>${r}</w:rPr>` : ""}<w:t xml:space="preserve">${xe(p.s)}</w:t></w:r>`;
+  };
+  async function runF(doc) {
+    const r = vfSVG(doc), svg = r.svg.replace('class="vf" ', '');
+    const png = await svgToPng(svg, r.W, r.H, 12);
+    const imgId = "rId" + (rid++), name = `vf${media.length + 1}.png`; media.push({name, blob: png, id: imgId});
+    const oleId = "rId" + (rid++), oname = `oleObject${oles.length + 1}.bin`;
+    oles.push({name: oname, id: oleId, data: vfOleBin(doc, {w: r.W / .75, h: r.H / .75, base: (r.H - r.descent) / .75})});
+    const n = 1200 + oles.length, pos = Math.round(r.descent * 2);
+    const st = shapeDefined ? "" : `<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/><v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/><v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/><v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/><v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>`;
+    shapeDefined = true;
+    return `<w:r>${pos ? `<w:rPr><w:position w:val="-${pos}"/></w:rPr>` : ""}<w:object w:dxaOrig="${Math.round(r.W * 20)}" w:dyaOrig="${Math.round(r.H * 20)}">${st}<v:shape id="_x0000_i${n}" type="#_x0000_t75" style="width:${r.W.toFixed(2)}pt;height:${r.H.toFixed(2)}pt" o:ole=""><v:imagedata r:id="${imgId}" o:title=""/></v:shape><o:OLEObject Type="Embed" ProgID="VietFormula.Equation.1" ShapeID="_x0000_i${n}" DrawAspect="Content" ObjectID="_${1855070000 + oles.length}" r:id="${oleId}"/></w:object></w:r>`;
+  }
+  async function imgRun(svgSolid, W, H, descr, scale, blob) {
+    const png = blob || await svgToPng(svgSolid, W, H, scale);
+    const id = "rId" + (rid++), name = `fig${media.length + 1}.png`; media.push({name, blob: png, id});
+    const cx = Math.round(W * 12700), cy = Math.round(H * 12700), n = pid++;
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${n}" name="FIG${n}" descr="${xe(descr)}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+  async function runs(text, extra = "") { let o = ""; for (const p of inline(text)) o += p.k === "f" ? await runF(p.doc) : runT(p, extra); return o; }
+  const P = (style, body, ppr = "", after = false) => `<w:p><w:pPr><w:pStyle w:val="${style}"/>${after ? `<w:spacing w:before="120"/>` : ""}${ppr}</w:pPr>${body}</w:p>`;
+  const lab = (t, color) => `<w:r><w:rPr><w:b/>${color ? `<w:color w:val="${color}"/>` : ""}</w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
+  const TAB = "<w:r><w:tab/></w:r>";
+  let body = "", essay = false;
+  for (const b of blocks) {
+    const af = !!b.after;
+    switch (b.type) {
+      case "sec": body += P("SECTION_TITLE", `<w:r><w:rPr><w:b/><w:color w:val="FF0000"/><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">${xe(b.text)}</w:t></w:r>`, "", af); break;
+      case "guide": body += P("SECTION_GUIDE", await runs(b.text), "", af); break;
+      case "body": body += P("BODY", await runs(b.text), "", af); break;
+      case "q": essay = !!b.pts; body += P(essay ? "ESSAY_MAIN" : "QUESTION_FIRST", lab(`Câu ${b.n}:`, "0000FF") + TAB + (b.pts ? lab(b.pts) + `<w:r><w:t xml:space="preserve"> </w:t></w:r>` : "") + await runs(b.text), "", af); break;
+      case "child": body += P("QUESTION_CHILD", await runs(b.text), "", af); break;
+      case "lab": body += P(/^\d/.test(b.label) ? "ESSAY_ITEM" : "QUESTION_CHILD", lab(b.label + " ") + await runs(b.text), "", af); break;
+      case "eq": body += P("EQUATION_LINE", await runs(b.text), "", af); break;
+      case "fig": {
+        const f = figureOf(b);
+        if (f && f.png) body += P("FIGURE_CODE", await imgRun(null, f.W, f.H, b.kind + ": " + b.text, 1, f.blob), "", af);
+        else if (f) body += P("FIGURE_CODE", await imgRun(f.svg, f.W, f.H, b.kind + ": " + b.text, 6), "", af);
+        else body += P("FIGURE_CODE", `<w:r><w:rPr><w:highlight w:val="cyan"/></w:rPr><w:t xml:space="preserve">[CHÈN HÌNH THỦ CÔNG – ${xe(b.text)}]</w:t></w:r>`, "", af);
+        break;
+      }
+      case "ans": {
+        const L = ansLayout(b.items), c = "ABCD";
+        const one = async k => {
+          const item = b.items[k], label = lab(c[k] + ". ", "0000FF"), text = await runs(item.text);
+          if (!item.figure) return label + text;
+          const f = answerFigure(item);
+          const pic = f ? await imgRun(f.svg, f.W, f.H, "hình đáp án", 6, f.blob) : runT({s:"[HÌNH]"});
+          return label + text + pic;
+        };
+        if (L === 4) { let s = ""; for (let k = 0; k < 4; k++) { if (k) s += TAB; s += await one(k); } body += P("ANSWER_4", s, "", af); }
+        else if (L === 2) { body += P("ANSWER_2", await one(0) + TAB + await one(1), "", af); body += P("ANSWER_2", await one(2) + (b.items[3] ? TAB + await one(3) : "")); }
+        else for (let k = 0; k < b.items.length; k++) body += P("ANSWER_1", await one(k), "", af && k === 0);
+        break;
+      }
+      case "table": {
+        const cols = Math.max(...b.rows.map(r => r.length)), wCell = TW(16.75 / cols);
+        const bd = `<w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join("")}</w:tblBorders>`;
+        let t = `<w:tbl><w:tblPr><w:tblW w:w="${wCell * cols}" w:type="dxa"/><w:tblInd w:w="${TW(1.75)}" w:type="dxa"/>${bd}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${Array(cols).fill(`<w:gridCol w:w="${wCell}"/>`).join("")}</w:tblGrid>`;
+        for (let ri = 0; ri < b.rows.length; ri++) {
+          t += "<w:tr>";
+          for (let ci = 0; ci < cols; ci++) {
+            t += `<w:tc><w:tcPr><w:tcW w:w="${wCell}" w:type="dxa"/>${ri ? "" : `<w:shd w:val="clear" w:color="auto" w:fill="FCE7F3"/>`}<w:vAlign w:val="center"/></w:tcPr>${P(ri ? "TABLE_CELL" : "TABLE_HEADER", await runs(b.rows[ri][ci] || "", ri ? "" : "<w:b/>"))}</w:tc>`;
+          }
+          t += "</w:tr>";
+        }
+        body += t + "</w:tbl>"; break;
+      }
+    }
+  }
+  if (body.endsWith("</w:tbl>")) body += P("BODY", "", "", true);
+  const sect = `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${TW(.75)}" w:right="${TW(1.5)}" w:bottom="${TW(1.5)}" w:left="${TW(1)}" w:header="0" w:footer="0" w:gutter="0"/><w:cols w:space="720"/></w:sectPr>`;
+  const docXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><w:body>${body}${sect}</w:body></w:document>`;
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.oleObject"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>`);
+  zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  zip.file("word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${media.map(m => `<Relationship Id="${m.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.name}"/>`).join("")}${oles.map(m => `<Relationship Id="${m.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="embeddings/${m.name}"/>`).join("")}</Relationships>`);
+  zip.file("word/settings.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
+  zip.file("word/styles.xml", stylesXML());
+  zip.file("word/document.xml", docXML);
+  media.forEach(m => zip.file("word/media/" + m.name, m.blob));
+  oles.forEach(m => zip.file("word/embeddings/" + m.name, m.data));
+  return zip.generateAsync({type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+
+/* ================= GIAO DIỆN & TƯƠNG TÁC ================= */
+const src = document.getElementById("src"), page = document.getElementById("page"), chips = document.getElementById("chips");
+const toastEl = document.getElementById("toast"); let tt;
+function toast(msg) { toastEl.innerHTML = msg; toastEl.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove("show"), 2800); }
+document.querySelectorAll(".btn").forEach(b => b.addEventListener("pointerdown", e => {
+  const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), d = document.createElement("span");
+  d.className = "ripple"; d.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
+  b.appendChild(d); setTimeout(() => d.remove(), 600);
+}));
+document.querySelectorAll(".qbtn").forEach(b => b.onclick = () => {
+  const ins = b.dataset.ins, st = src.selectionStart, en = src.selectionEnd;
+  src.value = src.value.slice(0, st) + ins + src.value.slice(en);
+  src.focus(); src.selectionStart = src.selectionEnd = st + ins.length;
+  render(); try { localStorage.setItem("hon-toan-draft", src.value); } catch {}
+});
+let rt; src.addEventListener("input", () => { clearTimeout(rt); rt = setTimeout(() => { render(); try { localStorage.setItem("hon-toan-draft", src.value); } catch {} }, 200); });
+document.getElementById("btnSample").onclick = () => { src.value = SAMPLE; render(); toast("Đã nạp đề Toán mẫu"); };
+document.getElementById("btnClear").onclick = () => { src.value = ""; render(); src.focus(); };
+const modal = document.getElementById("modal"); document.getElementById("promptText").textContent = PROMPT;
+document.getElementById("btnPrompt").onclick = () => { modal.hidden = false; };
+document.getElementById("btnClose").onclick = () => { modal.hidden = true; };
+modal.addEventListener("click", e => { if (e.target === modal) modal.hidden = true; });
+document.getElementById("btnCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(PROMPT); toast("Đã copy prompt Toán!"); modal.hidden = true; }
+  catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("promptText")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Đã bôi đen prompt, bấm Ctrl+C để copy"); }
+};
+let zoom = .8; const zw = document.getElementById("zw"), zv = document.getElementById("zVal");
+function setZoom(z) { zoom = Math.min(1.6, Math.max(.4, z)); zw.style.transform = `scale(${zoom})`; zw.style.marginBottom = `${(zoom - 1) * 29.7}cm`; zv.textContent = Math.round(zoom * 100) + "%"; }
+document.getElementById("zIn").onclick = () => setZoom(zoom + .1);
+document.getElementById("zOut").onclick = () => setZoom(zoom - .1);
+
+const btnEx = document.getElementById("btnExport");
+btnEx.onclick = async () => {
+  if (!src.value.trim()) { toast("Chưa có nội dung đề để xuất"); return; }
+  if (typeof JSZip === "undefined") { toast("Cần kết nối mạng lần đầu để tải bộ tạo Word"); return; }
+  const old = btnEx.innerHTML; btnEx.innerHTML = `<span class="spin"></span> Đang xuất…`; btnEx.disabled = true;
+  try {
+    const blob = await buildDocx(), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "De_Toan_Hon_" + new Date().toISOString().slice(0, 10) + ".docx";
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    celebrate(); toast("✓ Đã xuất file Word chuẩn OLE VietFormula");
+  } catch (e) { console.error(e); toast("Lỗi khi tạo file: " + esc(e.message)); }
+  finally { btnEx.innerHTML = old; btnEx.disabled = false; }
+};
+function celebrate() {
+  const r = btnEx.getBoundingClientRect();
+  ["∫", "∑", "√x", "π", "∞", "lim", "f'(x)", "Δ"].forEach((t, k) => {
+    const b = document.createElement("div"); b.className = "bubble"; b.textContent = t;
+    b.style.left = (r.left + r.width / 2 - 14 + (Math.random() * 44 - 22)) + "px";
+    b.style.top = (r.top + r.height) + "px"; b.style.setProperty("--dx", (Math.random() * 240 - 120) + "px");
+    b.style.fontSize = (15 + Math.random() * 10) + "px"; b.style.animationDelay = (k * 65) + "ms";
+    document.body.appendChild(b); setTimeout(() => b.remove(), 2300);
+  });
+}
+
+/* Nền: ký hiệu Toán màu hồng phấn trôi nhẹ */
+(function () {
+  const c = document.getElementById("bg"), g = c.getContext("2d"); let W, Hh, items = [];
+  const syms = ["∫", "∑", "√", "π", "∞", "Δ", "∂", "∀", "∈"];
+  const red = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function size() { W = c.width = innerWidth * devicePixelRatio; Hh = c.height = innerHeight * devicePixelRatio; }
+  size(); addEventListener("resize", size);
+  for (let k = 0; k < 16; k++) items.push({x: Math.random(), y: Math.random(), sz: 22 + Math.random() * 34, a: Math.random() * 6, v: (Math.random() - .5) * .002, s: .00012 + Math.random() * .00024, ch: syms[k % syms.length]});
+  function tick() {
+    g.clearRect(0, 0, W, Hh); g.fillStyle = "rgba(219,39,119,.075)"; g.textAlign = "center"; g.textBaseline = "middle";
+    items.forEach(o => {
+      o.y -= o.s; o.a += o.v; if (o.y < -.08) { o.y = 1.08; o.x = Math.random(); }
+      g.save(); g.translate(o.x * W, o.y * Hh); g.rotate(Math.sin(o.a) * .3);
+      g.font = `italic ${Math.round(o.sz * devicePixelRatio)}px "Times New Roman", serif`;
+      g.fillText(o.ch, 0, 0); g.restore();
+    });
+    if (!red) requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+/* ================= CẮT & LÀM SẠCH HÌNH + MỞ FILE WORD ================= */
+const srcImgs = []; let curImg = -1, cropKey = null, selR = null, outCanvas = null, ownMode = false;
+const cv = document.getElementById("cropCv"), cg = cv.getContext("2d"), selEl = document.getElementById("sel"), cropModal = document.getElementById("cropModal");
+function loadFiles(files, cb) { [...files].forEach(f => { if (!f.type.startsWith("image/")) return; const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => cb(im); im.src = rd.result; }; rd.readAsDataURL(f); }); }
+function addSrc(im) { srcImgs.push(im); document.getElementById("imgN").textContent = srcImgs.length; if (!cropModal.hidden) { drawThumbs(); showImg(srcImgs.length - 1); } }
+async function openDocx(f) {
+  if (!/\.docx$/i.test(f.name)) { toast("Chỉ đọc được file .docx"); return; }
+  toast("Đang đọc file Word…");
+  try {
+    const r = await DocImport.docxToMarkup(f);
+    for (let i = 0; i < r.images.length; i++) {
+      try {
+        const url = URL.createObjectURL(r.images[i].blob);
+        const img = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = url; });
+        const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+        const W = Math.min(r.images[i].wPt || img.naturalWidth * .75, 470), H = W * c.height / c.width, png = c.toDataURL("image/png");
+        const blob = await new Promise(ok => c.toBlob(ok, "image/png"));
+        figStore["hinh:ảnh " + (i + 1) + " trong file Word#1"] = {png, blob, W, H}; addSrc(img);
+      } catch {}
+    }
+    src.value = r.text; render(); try { localStorage.setItem("hon-toan-draft", src.value); } catch {}
+    toast(`✓ Đã đọc file Word: ${r.stats.oleOk} công thức OLE${r.stats.omml ? `, ${r.stats.omml} OMML` : ""}, ${r.images.length} ảnh`);
+  } catch (e) { console.error(e); toast("Không đọc được file Word này"); }
+}
+document.getElementById("btnDoc").onclick = () => document.getElementById("fileDoc").click();
+document.getElementById("fileDoc").onchange = e => { const f = e.target.files[0]; if (f) openDocx(f); e.target.value = ""; };
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => {
+  e.preventDefault(); const fs = [...(e.dataTransfer.files || [])];
+  const d = fs.find(f => /\.docx$/i.test(f.name)); if (d) { openDocx(d); return; }
+  const ims = fs.filter(f => /^image\//.test(f.type)); if (ims.length) loadFiles(ims, im => { addSrc(im); toast("Đã thêm ảnh đề"); });
+});
+document.getElementById("btnImgs").onclick = () => document.getElementById("fileSrc").click();
+document.getElementById("cAdd").onclick = () => document.getElementById("fileSrc").click();
+document.getElementById("fileSrc").onchange = e => { loadFiles(e.target.files, im => { addSrc(im); toast("Đã thêm ảnh đề. Bấm vào ô hình để cắt"); }); e.target.value = ""; };
+document.getElementById("cOwn").onclick = () => document.getElementById("fileOwn").click();
+document.getElementById("fileOwn").onchange = e => { loadFiles(e.target.files, im => { ownMode = true; document.getElementById("optClean").checked = false; showRaw(im); selR = {x:0, y:0, w:im.width, h:im.height}; makeOut(); }); e.target.value = ""; };
+addEventListener("paste", e => { const its = [...(e.clipboardData || {}).items || []].filter(i => i.type.startsWith("image/")); if (!its.length) return; e.preventDefault(); loadFiles(its.map(i => i.getAsFile()), im => { addSrc(im); toast("Đã dán ảnh đề"); }); });
+function drawThumbs() { const t = document.getElementById("thumbs"); t.innerHTML = ""; srcImgs.forEach((im, i) => { const x = new Image(); x.src = im.src; if (i === curImg) x.className = "on"; x.onclick = () => showImg(i); t.appendChild(x); }); }
+let rawIm = null;
+function showRaw(im) { rawIm = im; selR = null; outCanvas = null; cv.width = im.width; cv.height = im.height; cg.drawImage(im, 0, 0); document.getElementById("cropEmpty").hidden = true; selEl.hidden = true; }
+function showImg(i) { curImg = i; ownMode = false; showRaw(srcImgs[i]); drawThumbs(); }
+function openCrop(key, label) {
+  cropKey = key; selR = null; outCanvas = null; ownMode = false; document.getElementById("cropFor").textContent = label;
+  const st = figStore[key]; document.getElementById("wcm").value = st ? CM(st.W).toFixed(2) : 8;
+  document.getElementById("wcmV").textContent = (+document.getElementById("wcm").value).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+  document.getElementById("outImg").src = st && st.png ? st.png : ""; document.getElementById("outHint").hidden = !!(st && st.png);
+  cropModal.hidden = false; drawThumbs();
+  if (srcImgs.length) showImg(curImg >= 0 ? curImg : 0); else { rawIm = null; cv.width = 0; cv.height = 0; document.getElementById("cropEmpty").hidden = false; }
+}
+page.addEventListener("click", e => { const el = e.target.closest("[data-key]"); if (!el) return; const key = el.dataset.key; openCrop(key, key.replace(/^(?:answer:)?[a-z]+:/, "").replace(/#\d+$/, "")); });
+let drag = null;
+cv.addEventListener("pointerdown", e => { if (!rawIm) return; cv.setPointerCapture(e.pointerId); const r = cv.getBoundingClientRect(), k = cv.width / r.width; drag = {x:(e.clientX - r.left) * k, y:(e.clientY - r.top) * k, k}; });
+cv.addEventListener("pointermove", e => { if (!drag) return; const r = cv.getBoundingClientRect(), k = drag.k, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k; selR = {x:Math.max(0, Math.min(drag.x, x)), y:Math.max(0, Math.min(drag.y, y)), w:Math.abs(x - drag.x), h:Math.abs(y - drag.y)}; placeSel(); });
+cv.addEventListener("pointerup", () => { if (!drag) return; drag = null; if (selR && selR.w > 8 && selR.h > 8) makeOut(); });
+function placeSel() {
+  if (!selR) return; const r = cv.getBoundingClientRect(), st = document.getElementById("cropStage").getBoundingClientRect(), k = r.width / cv.width, sc = document.getElementById("cropStage");
+  selEl.hidden = false; Object.assign(selEl.style, {left:(r.left - st.left + sc.scrollLeft + selR.x * k) + "px", top:(r.top - st.top + sc.scrollTop + selR.y * k) + "px", width:(selR.w * k) + "px", height:(selR.h * k) + "px"});
+}
+function cleanCanvas(c) {
+  const w = c.width, h = c.height, g = c.getContext("2d"), id = g.getImageData(0, 0, w, h), d = id.data;
+  const s = document.createElement("canvas"), sw = Math.max(6, Math.round(w / 14)), sh = Math.max(6, Math.round(h / 14));
+  s.width = sw; s.height = sh; const sg = s.getContext("2d"); sg.filter = "blur(2px)"; sg.drawImage(c, 0, 0, sw, sh);
+  const b = document.createElement("canvas"); b.width = w; b.height = h; const bg = b.getContext("2d"); bg.imageSmoothingQuality = "high"; bg.drawImage(s, 0, 0, w, h);
+  const bd = bg.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < d.length; i += 4) {
+    const gy = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2], bv = Math.max(40, .299 * bd[i] + .587 * bd[i + 1] + .114 * bd[i + 2]);
+    let v = (gy / bv - .5) / (.86 - .5); v = v < 0 ? 0 : v > 1 ? 1 : v; v = Math.pow(v, 1.6);
+    const o = Math.round(255 * v); d[i] = d[i + 1] = d[i + 2] = o; d[i + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); return c;
+}
+function makeOut() {
+  if (!rawIm || !selR) return;
+  const sx = Math.round(selR.x), sy = Math.round(selR.y), sw = Math.round(selR.w), sh = Math.round(selR.h);
+  const up = Math.min(4, Math.max(1, 1600 / sw)), c = document.createElement("canvas");
+  c.width = Math.round(sw * up); c.height = Math.round(sh * up);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(rawIm, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  if (document.getElementById("optClean").checked) cleanCanvas(c);
+  outCanvas = c; document.getElementById("outImg").src = c.toDataURL("image/png"); document.getElementById("outHint").hidden = true;
+  if (!ownMode) { const sugg = Math.min(12, Math.max(4, sw / rawIm.width * 14)); document.getElementById("wcm").value = sugg; document.getElementById("wcmV").textContent = sugg.toFixed(1).replace(".", ","); }
+}
+document.getElementById("optClean").onchange = () => { if (selR) makeOut(); };
+document.getElementById("wcm").oninput = e => document.getElementById("wcmV").textContent = (+e.target.value).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+document.getElementById("cCancel").onclick = () => { cropModal.hidden = true; };
+document.getElementById("cDel").onclick = () => { delete figStore[cropKey]; cropModal.hidden = true; render(); toast("Đã bỏ hình đã cắt"); };
+document.getElementById("cSave").onclick = () => {
+  if (!outCanvas) { toast("Hãy kéo chuột khoanh vùng hình trước"); return; }
+  const key = cropKey, wcm = +document.getElementById("wcm").value, W = wcm / 2.54 * 72, H = W * outCanvas.height / outCanvas.width, png = outCanvas.toDataURL("image/png");
+  outCanvas.toBlob(blob => { if (!blob) return; figStore[key] = {png, blob, W, H}; if (cropKey === key) cropModal.hidden = true; render(); toast("✓ Đã chèn hình vào đề"); }, "image/png");
+};
+cropModal.addEventListener("click", e => { if (e.target === cropModal) cropModal.hidden = true; });
+addEventListener("keydown", e => { if (e.key === "Escape") { cropModal.hidden = true; modal.hidden = true; } });
+
+document.getElementById("ver").textContent = APP_VER;
+let saved = null; try { saved = localStorage.getItem("hon-toan-draft"); } catch {}
+src.value = saved && saved.trim() ? saved : SAMPLE;
+setZoom(innerWidth < 900 ? .5 : .8);
+render();
+</script>
+</body>
+</html>
